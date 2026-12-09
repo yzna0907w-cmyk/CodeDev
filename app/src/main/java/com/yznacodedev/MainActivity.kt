@@ -2,25 +2,46 @@ package com.yznacodedev
 
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import java.io.BufferedReader
 import java.io.InputStreamReader
+
+private val Ink = Color(0xFF0B0E12)
+private val Panel = Color(0xFF121820)
+private val Raised = Color(0xFF19232D)
+private val Line = Color(0xFF263341)
+private val Muted = Color(0xFF8493A3)
+private val Bright = Color(0xFFE8EEF5)
+private val Accent = Color(0xFF78DCC8)
+private val Blue = Color(0xFF83B7FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,89 +50,243 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class CodeLanguage(val label: String, val extension: String) {
+    HTML("HTML", "html"), CSS("CSS", "css"), JAVASCRIPT("JavaScript", "js"),
+    KOTLIN("Kotlin", "kt"), CPP("C++", "cpp"), C("C", "c"), TEXT("Text", "txt");
+
+    companion object {
+        fun fromName(name: String): CodeLanguage = when (name.substringAfterLast('.', "").lowercase()) {
+            "html", "htm" -> HTML
+            "css" -> CSS
+            "js", "mjs" -> JAVASCRIPT
+            "kt", "kts" -> KOTLIN
+            "c", "h" -> C
+            "cc", "cpp", "cxx", "hpp" -> CPP
+            else -> TEXT
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CodeDevApp() {
     val context = LocalContext.current
-    var code by remember { mutableStateOf("// Welcome to CodeDev\n\nfun main() {\n    println(\"Hello, world!\")\n}\n") }
-    var fileName by remember { mutableStateOf("Untitled.kt") }
-    var status by remember { mutableStateOf("Ready") }
+    var fileName by remember { mutableStateOf("index.html") }
+    var language by remember { mutableStateOf(CodeLanguage.HTML) }
+    var editor by remember {
+        mutableStateOf(
+            androidx.compose.ui.text.input.TextFieldValue(
+                "<!doctype html>\\n<html lang=\\"en\\">\\n<head>\\n  <meta charset=\\"utf-8\\">\\n  <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\">\\n  <title>My page</title>\\n  <link rel=\\"stylesheet\\" href=\\"style.css\\">\\n</head>\\n<body>\\n  <main>\\n    <h1>Hello, world!</h1>\\n    <p>Your next idea starts here.</p>\\n  </main>\\n</body>\\n</html>\\n"
+            )
+        )
+    }
+    var status by remember { mutableStateOf("All changes saved locally") }
+    var showPreview by remember { mutableStateOf(false) }
+    var showFiles by remember { mutableStateOf(false) }
+    var showDiscord by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(true) }
+    val code = editor.text
+    val suggestions = remember(code, editor.selection, language) { completionSuggestions(code, editor.selection.start, language) }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    code = BufferedReader(InputStreamReader(input)).readText()
-                } ?: error("Unable to open file")
-                fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Opened file"
-                status = "Opened successfully"
-            }.onFailure { status = "Open failed: ${it.message}" }
-        }
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.use { editor = androidx.compose.ui.text.input.TextFieldValue(BufferedReader(InputStreamReader(it)).readText()) }
+                ?: error("Could not read this file")
+            fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "untitled"
+            language = CodeLanguage.fromName(fileName)
+            status = "Opened $fileName"
+        }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(code) }
-                    ?: error("Unable to save file")
-                fileName = uri.lastPathSegment?.substringAfterLast('/') ?: fileName
-                status = "Saved successfully"
-            }.onFailure { status = "Save failed: ${it.message}" }
-        }
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(code) }
+                ?: error("Could not save this file")
+            fileName = uri.lastPathSegment?.substringAfterLast('/') ?: fileName
+            language = CodeLanguage.fromName(fileName)
+            status = "Saved $fileName"
+        }.onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
     }
 
-    val bg = if (dark) Color(0xFF101114) else Color(0xFFF5F5F5)
-    val panel = if (dark) Color(0xFF191B20) else Color.White
-    val fg = if (dark) Color(0xFFE8EAF0) else Color(0xFF202124)
-    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+    val pageBg = if (dark) Ink else Color(0xFFF4F6F8)
+    val surface = if (dark) Panel else Color.White
+    val foreground = if (dark) Bright else Color(0xFF17212B)
+    val subtle = if (dark) Muted else Color(0xFF687887)
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(
+        background = pageBg, surface = surface, primary = Accent, onBackground = foreground,
+        onSurface = foreground, secondary = Blue
+    ) else lightColorScheme(primary = Color(0xFF087E70))) {
         Scaffold(
-            containerColor = bg,
+            containerColor = pageBg,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text("CodeDev", fontSize = 18.sp)
-                            Text(fileName, fontSize = 11.sp, color = fg.copy(alpha = .65f))
+                Column(Modifier.background(surface)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("CodeDev", color = foreground, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("A focused space for building", color = subtle, fontSize = 11.sp)
                         }
-                    },
-                    actions = {
-                        TextButton(onClick = { openFile.launch(arrayOf("text/*", "application/json", "application/javascript")) }) { Text("Open") }
-                        TextButton(onClick = { saveFile.launch(fileName.substringAfterLast('/')) }) { Text("Save") }
-                        TextButton(onClick = { dark = !dark }) { Text(if (dark) "Light" else "Dark") }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = panel, titleContentColor = fg)
-                )
+                        HeaderAction("Files") { showFiles = true }
+                        Spacer(Modifier.width(6.dp))
+                        HeaderAction("Save") { saveFile.launch(fileName) }
+                        Spacer(Modifier.width(6.dp))
+                        HeaderAction("Run", true) { showPreview = true }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().height(46.dp).border(width = 1.dp, color = Line.copy(alpha = .65f)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.padding(start = 16.dp).size(7.dp).background(Accent, CircleShape))
+                        Text(fileName, Modifier.weight(1f).padding(start = 9.dp), color = foreground, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(language.label, Modifier.padding(horizontal = 12.dp).background(Raised, RoundedCornerShape(7.dp)).clickable {
+                            language = when (language) {
+                                CodeLanguage.HTML -> CodeLanguage.CSS
+                                CodeLanguage.CSS -> CodeLanguage.JAVASCRIPT
+                                CodeLanguage.JAVASCRIPT -> CodeLanguage.HTML
+                                else -> CodeLanguage.HTML
+                            }
+                            fileName = "index.${language.extension}"
+                        }.padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, fontSize = 11.sp)
+                    }
+                }
             },
             bottomBar = {
-                Surface(color = panel) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(status, color = fg.copy(alpha = .7f), fontSize = 12.sp)
-                        Text("${code.lines().size} lines  ·  ${code.length} chars", color = fg.copy(alpha = .7f), fontSize = 12.sp)
+                Column(Modifier.background(surface)) {
+                    Divider(color = Line)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).background(if (status.contains("failed", true)) Color(0xFFFF8A80) else Accent, CircleShape))
+                        Text(status, Modifier.weight(1f).padding(start = 8.dp), color = subtle, fontSize = 11.sp, maxLines = 1)
+                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\\n' } + 1}", color = subtle, fontSize = 11.sp)
+                        Text("  UTF-8", color = subtle, fontSize = 11.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("<", ">", "/", "{", "}", "(", ")", ";", "=", "\"").forEach { symbol ->
+                            Box(Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable {
+                                val p = editor.selection.start.coerceIn(0, code.length)
+                                val next = code.substring(0, p) + symbol + code.substring(p)
+                                editor = androidx.compose.ui.text.input.TextFieldValue(next, TextRange(p + symbol.length))
+                            }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(symbol, color = foreground, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        }
                     }
                 }
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(Modifier.fillMaxWidth().background(panel).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("EDITOR", color = Color(0xFF9AA4B2), fontSize = 11.sp)
-                    TextButton(onClick = { code = "" }) { Text("Clear") }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("Auto suggestions", color = Accent, fontSize = 10.sp)
                 }
-                Row(Modifier.fillMaxSize().padding(10.dp)) {
-                    val lines = code.lines().size
-                    Column(Modifier.padding(end = 12.dp).verticalScroll(rememberScrollState())) {
-                        repeat(lines) { index ->
-                            Text((index + 1).toString(), color = Color(0xFF687386), fontSize = 13.sp, lineHeight = 21.sp)
+                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
+                    Column(Modifier.width(34.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 12.dp), horizontalAlignment = Alignment.End) {
+                        repeat(maxOf(1, code.count { it == '\\n' } + 1)) { index ->
+                            Text((index + 1).toString(), color = subtle.copy(alpha = .65f), fontSize = 12.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
-                    BasicTextField(
-                        value = code,
-                        onValueChange = { code = it; status = "Modified" },
-                        modifier = Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()),
-                        textStyle = TextStyle(color = fg, fontSize = 14.sp, lineHeight = 21.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF80CBC4))
-                    )
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, end = 4.dp, bottom = 8.dp).background(surface, RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp))) {
+                        BasicTextField(
+                            value = editor,
+                            onValueChange = { editor = it; status = "Unsaved changes" },
+                            modifier = Modifier.fillMaxSize().padding(14.dp).verticalScroll(rememberScrollState()),
+                            textStyle = TextStyle(color = foreground, fontSize = 13.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
+                        )
+                        if (code.isEmpty()) Text("Start typing…", Modifier.padding(14.dp), color = subtle, fontSize = 13.sp)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("SUGGESTIONS", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("Tap to insert · never inserts by itself", color = subtle, fontSize = 9.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        suggestions.forEach { suggestion ->
+                            Text(suggestion, Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
+                                val p = editor.selection.start.coerceIn(0, code.length)
+                                val before = code.substring(0, p)
+                                val match = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty()
+                                val start = p - match.length
+                                val next = code.substring(0, start) + suggestion + code.substring(p)
+                                editor = androidx.compose.ui.text.input.TextFieldValue(next, TextRange(start + suggestion.length))
+                                status = "Inserted suggestion"
+                            }.padding(horizontal = 11.dp, vertical = 8.dp), color = Blue, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    }
                 }
             }
         }
+        if (showFiles) AlertDialog(
+            onDismissRequest = { showFiles = false },
+            containerColor = surface,
+            title = { Text("Open a file", color = foreground) },
+            text = { Text("Choose an existing source file from your device. HTML, CSS, JavaScript, Kotlin, C and C++ files are recognized.", color = subtle) },
+            confirmButton = { TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/*")) }) { Text("Browse files") } },
+            dismissButton = { TextButton(onClick = { showFiles = false }) { Text("Cancel") } }
+        )
+        if (showPreview) AlertDialog(
+            onDismissRequest = { showPreview = false },
+            containerColor = surface,
+            title = { Text("Live preview", color = foreground) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(if (language == CodeLanguage.CSS) "CSS is previewed inside a small HTML page." else "Preview of the current HTML document.", color = subtle, fontSize = 11.sp)
+                    Spacer(Modifier.height(10.dp))
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(390.dp).background(Color.White, RoundedCornerShape(10.dp)),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                webViewClient = WebViewClient()
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                setBackgroundColor(android.graphics.Color.WHITE)
+                            }
+                        },
+                        update = { web ->
+                            val html = when (language) {
+                                CodeLanguage.CSS -> "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>${code}</style></head><body><main><h1>CSS preview</h1><p>Edit your stylesheet and run it again.</p><button>Example button</button></main></body></html>"
+                                CodeLanguage.HTML -> code
+                                CodeLanguage.JAVASCRIPT -> "<!doctype html><html><body><pre id='output'></pre><script>try { document.getElementById('output').textContent = (function(){ ${code} })() ?? 'JavaScript ran successfully.'; } catch(e) { document.getElementById('output').textContent = e.stack || e; }</script></body></html>"
+                                else -> "<html><body style='font-family:sans-serif;padding:24px'><h3>Preview is for HTML, CSS and JavaScript</h3><p>Choose an HTML or CSS file to see it here.</p></body></html>"
+                            }
+                            web.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null)
+                        }
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { showPreview = false; saveFile.launch(fileName) }) { Text("Save") } }
+        )
+        if (showDiscord) AlertDialog(
+            onDismissRequest = { showDiscord = false },
+            containerColor = surface,
+            title = { Text("Discord connection", color = foreground) },
+            text = { Text("CodeDev does not claim a live Rich Presence connection yet. Discord's desktop RPC interface is not a supported Android presence API, and this build will not use a bot token or a selfbot. The application ID is kept for a future supported integration.", color = subtle) },
+            confirmButton = { TextButton(onClick = { showDiscord = false }) { Text("Got it") } }
+        )
     }
+}
+
+@Composable
+private fun HeaderAction(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    val bg = if (primary) Accent else Raised
+    val fg = if (primary) Color(0xFF09211D) else Bright
+    Text(label, Modifier.background(bg, RoundedCornerShape(9.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp), color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+}
+
+private fun completionSuggestions(code: String, cursor: Int, language: CodeLanguage): List<String> {
+    val before = code.substring(0, cursor.coerceIn(0, code.length))
+    val prefix = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty().lowercase()
+    val candidates = when (language) {
+        CodeLanguage.HTML -> listOf("html", "head", "body", "main", "header", "footer", "section", "div", "span", "p", "h1", "h2", "button", "a", "img", "script", "style", "link", "meta", "class", "id", "href", "src", "alt")
+        CodeLanguage.CSS -> listOf("display", "flex", "grid", "color", "background", "padding", "margin", "border", "border-radius", "font-size", "font-family", "width", "height", "gap", "align-items", "justify-content", "position", "hover", "transition", "transform")
+        CodeLanguage.JAVASCRIPT -> listOf("const", "let", "function", "return", "console", "document", "querySelector", "addEventListener", "classList", "map", "filter", "async", "await")
+        CodeLanguage.KOTLIN -> listOf("fun", "val", "var", "class", "data", "when", "if", "else", "return", "println")
+        CodeLanguage.C, CodeLanguage.CPP -> listOf("include", "stdio.h", "iostream", "int", "main", "return", "printf", "cout", "const", "struct")
+        CodeLanguage.TEXT -> listOf("TODO", "NOTE")
+    }
+    return candidates.filter { prefix.isEmpty() || it.startsWith(prefix) }.take(8).ifEmpty { candidates.take(6) }
 }
