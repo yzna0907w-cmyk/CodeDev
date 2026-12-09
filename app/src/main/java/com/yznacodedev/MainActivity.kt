@@ -76,7 +76,7 @@ private fun CodeDevApp() {
     var editor by remember {
         mutableStateOf(
             androidx.compose.ui.text.input.TextFieldValue(
-                "<!doctype html>\\n<html lang=\\"en\\">\\n<head>\\n  <meta charset=\\"utf-8\\">\\n  <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\">\\n  <title>My page</title>\\n  <link rel=\\"stylesheet\\" href=\\"style.css\\">\\n</head>\\n<body>\\n  <main>\\n    <h1>Hello, world!</h1>\\n    <p>Your next idea starts here.</p>\\n  </main>\\n</body>\\n</html>\\n"
+                "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My page</title>\n  <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n  <main>\n    <h1>Hello, world!</h1>\n    <p>Your next idea starts here.</p>\n  </main>\n</body>\n</html>\n"
             )
         )
     }
@@ -159,7 +159,7 @@ private fun CodeDevApp() {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(7.dp).background(if (status.contains("failed", true)) Color(0xFFFF8A80) else Accent, CircleShape))
                         Text(status, Modifier.weight(1f).padding(start = 8.dp), color = subtle, fontSize = 11.sp, maxLines = 1)
-                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\\n' } + 1}", color = subtle, fontSize = 11.sp)
+                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\n' } + 1}", color = subtle, fontSize = 11.sp)
                         Text("  UTF-8", color = subtle, fontSize = 11.sp)
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -184,7 +184,7 @@ private fun CodeDevApp() {
                 }
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
                     Column(Modifier.width(34.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 12.dp), horizontalAlignment = Alignment.End) {
-                        repeat(maxOf(1, code.count { it == '\\n' } + 1)) { index ->
+                        repeat(maxOf(1, code.count { it == '\n' } + 1)) { index ->
                             Text((index + 1).toString(), color = subtle.copy(alpha = .65f), fontSize = 12.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
