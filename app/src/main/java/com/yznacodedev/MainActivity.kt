@@ -132,6 +132,8 @@ private fun CodeDevApp() {
                         HeaderAction("Save") { saveFile.launch(fileName) }
                         Spacer(Modifier.width(6.dp))
                         HeaderAction("Run", true) { showPreview = true }
+                        Spacer(Modifier.width(6.dp))
+                        HeaderAction("Discord") { showDiscord = true }
                     }
                     Row(
                         Modifier.fillMaxWidth().height(46.dp).border(width = 1.dp, color = Line.copy(alpha = .65f)),
@@ -264,7 +266,7 @@ private fun CodeDevApp() {
             onDismissRequest = { showDiscord = false },
             containerColor = surface,
             title = { Text("Discord connection", color = foreground) },
-            text = { Text("CodeDev does not claim a live Rich Presence connection yet. Discord's desktop RPC interface is not a supported Android presence API, and this build will not use a bot token or a selfbot. The application ID is kept for a future supported integration.", color = subtle) },
+            text = { Text("Discord added official Android Rich Presence through Social SDK 1.10. CodeDev has not integrated that native SDK bridge yet, so presence is not active in this build. No bot token or selfbot is used. Application ID: 1580248222146756711.", color = subtle) },
             confirmButton = { TextButton(onClick = { showDiscord = false }) { Text("Got it") } }
         )
     }
