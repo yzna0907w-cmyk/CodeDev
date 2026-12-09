@@ -251,7 +251,10 @@ private fun CodeDevApp() {
                             val html = when (language) {
                                 CodeLanguage.CSS -> "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>${code}</style></head><body><main><h1>CSS preview</h1><p>Edit your stylesheet and run it again.</p><button>Example button</button></main></body></html>"
                                 CodeLanguage.HTML -> code
-                                CodeLanguage.JAVASCRIPT -> "<!doctype html><html><body><pre id='output'></pre><script>try { document.getElementById('output').textContent = (function(){ ${code} })() ?? 'JavaScript ran successfully.'; } catch(e) { document.getElementById('output').textContent = e.stack || e; }</script></body></html>"
+                                CodeLanguage.JAVASCRIPT -> {
+                                    val encoded = java.util.Base64.getEncoder().encodeToString(code.toByteArray(Charsets.UTF_8))
+                                    "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body style='font:14px monospace;padding:16px'><h3>JavaScript output</h3><pre id='output' style='white-space:pre-wrap'></pre><script>(function(){const out=document.getElementById('output');const write=(...v)=>out.textContent+=v.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ')+'\\n';console.log=write;console.warn=write;console.error=write;try{new Function(atob('$encoded'))();if(!out.textContent)write('Finished without console output.')}catch(e){write(e.stack||e)}})();</script></body></html>"
+                                }
                                 else -> "<html><body style='font-family:sans-serif;padding:24px'><h3>Preview is for HTML, CSS and JavaScript</h3><p>Choose an HTML or CSS file to see it here.</p></body></html>"
                             }
                             web.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null)
