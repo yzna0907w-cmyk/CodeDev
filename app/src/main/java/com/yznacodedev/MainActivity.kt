@@ -70,10 +70,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         discordHandler.removeCallbacks(discordCallbackLoop)
-        runCatching {
-            DiscordPresenceBridge.clearPresence()
-            DiscordPresenceBridge.runCallbacks()
-            DiscordPresenceBridge.shutdown()
+        if (!isChangingConfigurations) {
+            runCatching {
+                DiscordPresenceBridge.clearPresence()
+                DiscordPresenceBridge.runCallbacks()
+                DiscordPresenceBridge.shutdown()
+            }
         }
         super.onDestroy()
     }
@@ -117,7 +119,6 @@ private fun CodeDevApp() {
     var showPreview by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
-    var discordConnectionStatus by remember { mutableStateOf("Disconnected") }
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
