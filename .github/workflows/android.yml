@@ -5,16 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Publish/update the v1.0.0 release after all checks pass"
-        required: false
-        type: boolean
-        default: false
-
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: codedev-android-${{ github.ref }}
@@ -60,25 +52,13 @@ jobs:
       - name: Run Android lint
         run: gradle --no-daemon lintDebug
 
-      - name: Build release APK
-        run: gradle --no-daemon assembleRelease
+      - name: Build debug APK for device testing
+        run: gradle --no-daemon assembleDebug
 
-      - name: Upload verified APK
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: CodeDev-v1.0.0-verified-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: CodeDev-debug-test-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish the single v1.0.0 release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.0
-          name: CodeDev v1.0.0
-          body: |
-            First CodeDev Android release.
-            Built and verified by the repository's GitHub Actions workflow.
-          files: app/build/outputs/apk/release/app-release.apk
-          fail_on_unmatched_files: true
