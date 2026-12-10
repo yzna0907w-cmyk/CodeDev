@@ -33,6 +33,15 @@ class WorkspaceStore(rootDirectory: File) {
         file.writeText(content, Charsets.UTF_8)
     }
 
+    fun writeBytes(path: String, content: ByteArray) {
+        val file = resolve(path)
+        val parent = file.parentFile
+        check(parent == null || parent.isDirectory || parent.mkdirs()) {
+            "Could not create the parent directory for $path"
+        }
+        file.writeBytes(content)
+    }
+
     fun delete(path: String): Boolean {
         val file = resolve(path)
         if (!file.exists()) return false
