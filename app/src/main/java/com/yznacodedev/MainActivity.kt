@@ -2,6 +2,8 @@ package com.yznacodedev
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
@@ -51,9 +53,29 @@ private val Accent = Color(0xFF78DCC8)
 private val Blue = Color(0xFF83B7FF)
 
 class MainActivity : ComponentActivity() {
+    private val discordHandler = Handler(Looper.getMainLooper())
+    private val discordCallbackLoop = object : Runnable {
+        override fun run() {
+            runCatching { DiscordPresenceBridge.runCallbacks() }
+            discordHandler.postDelayed(this, 16L)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiscordPresenceBridge.initialize(this)
+        discordHandler.post(discordCallbackLoop)
         setContent { CodeDevApp() }
+    }
+
+    override fun onDestroy() {
+        discordHandler.removeCallbacks(discordCallbackLoop)
+        runCatching {
+            DiscordPresenceBridge.clearPresence()
+            DiscordPresenceBridge.runCallbacks()
+            DiscordPresenceBridge.shutdown()
+        }
+        super.onDestroy()
     }
 }
 
@@ -95,6 +117,7 @@ private fun CodeDevApp() {
     var showPreview by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
+    var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
@@ -470,12 +493,50 @@ private fun CodeDevApp() {
             confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } },
             dismissButton = { TextButton(onClick = { showPreview = false; saveFile.launch(fileName) }) { Text("Save") } }
         )
+        LaunchedEffect(showDiscord) {
+            if (showDiscord) {
+                while (true) {
+                    discordStatus = runCatching { DiscordPresenceBridge.status() }
+                        .getOrElse { it.localizedMessage ?: "Discord status unavailable" }
+                    delay(500)
+                }
+            }
+        }
         if (showDiscord) AlertDialog(
             onDismissRequest = { showDiscord = false },
             containerColor = surface,
-            title = { Text("Discord connection", color = foreground) },
-            text = { Text("Discord added official Android Rich Presence through Social SDK 1.10. CodeDev has not integrated that native SDK bridge yet, so presence is not active in this build. No bot token or selfbot is used. Application ID: 1580248222146756711.", color = subtle) },
-            confirmButton = { TextButton(onClick = { showDiscord = false }) { Text("Got it") } }
+            title = { Text("Discord Rich Presence", color = foreground) },
+            text = {
+                Column {
+                    Text(
+                        "Share that you are coding in CodeDev. Discord must be installed and signed in on this device. This uses the official Social SDK RPC path and does not use a bot token or OAuth login.",
+                        color = subtle
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(discordStatus, color = Accent, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        runCatching {
+                            DiscordPresenceBridge.updatePresence("Editing in CodeDev", "Writing code")
+                            discordStatus = "Rich Presence update requested"
+                        }.onFailure {
+                            discordStatus = "Could not update presence: ${it.localizedMessage ?: "unknown error"}"
+                        }
+                    }) { Text("Enable") }
+                    TextButton(onClick = {
+                        runCatching {
+                            DiscordPresenceBridge.clearPresence()
+                            discordStatus = "Rich Presence cleared"
+                        }.onFailure {
+                            discordStatus = "Could not clear presence: ${it.localizedMessage ?: "unknown error"}"
+                        }
+                    }) { Text("Stop") }
+                    TextButton(onClick = { showDiscord = false }) { Text("Close") }
+                }
+            }
         )
     }
 }
