@@ -177,7 +177,7 @@ object CompilerService {
     }
 
     private fun safeRelativePath(path: String): String {
-        val normalized = path.trim().replace('\\\\', '/')
+        val normalized = path.trim().replace('\\', '/')
         require(normalized.isNotBlank() && !normalized.startsWith('/') &&
             normalized.split('/').none { it == ".." || it.isBlank() }) {
             "Invalid project-relative source path: $path"
