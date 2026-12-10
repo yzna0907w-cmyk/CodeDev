@@ -28,7 +28,7 @@ object WebPreviewBuilder {
                         .findAll(source)
                         .any { resolveReference(htmlEntry, it.groupValues[1]) == selected }
                     if (!alreadyLinked) {
-                        val style = "<style>\\n" + escapeStyle(files[selected].orEmpty()) + "\\n</style>"
+                        val style = "<style>\n" + escapeStyle(files[selected].orEmpty()) + "\n</style>"
                         html = injectBefore(html, Regex("(?i)</head>"), style)
                     }
                 }
@@ -38,7 +38,7 @@ object WebPreviewBuilder {
                         .any { resolveReference(htmlEntry, it.groupValues[2]) == selected }
                     if (!alreadyLinked) {
                         val type = if (extension == "mjs") """ type="module"""" else ""
-                        val script = "<script$type>\\n" + escapeScript(files[selected].orEmpty()) + "\\n</script>"
+                        val script = "<script$type>\n" + escapeScript(files[selected].orEmpty()) + "\n</script>"
                         html = injectBefore(html, Regex("(?i)</body>"), script)
                     }
                 }
