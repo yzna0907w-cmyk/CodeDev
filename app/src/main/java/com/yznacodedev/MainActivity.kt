@@ -602,11 +602,11 @@ private fun CodeDevApp() {
                                         compilerOutput = buildString {
                                             if (result.output.isNotBlank()) append(result.output.trimEnd())
                                             if (result.error.isNotBlank()) {
-                                                if (isNotEmpty()) append("\\n\\n")
+                                                if (isNotEmpty()) append("\n\n")
                                                 append(result.error.trimEnd())
                                             }
                                             if (isBlank()) append("Program finished with no output.")
-                                            append("\\n\\nExit code: ")
+                                            append("\n\nExit code: ")
                                             append(if (result.succeeded) "0" else "1")
                                         }
                                         status = if (result.succeeded) "Python finished locally" else "Python finished with errors"
