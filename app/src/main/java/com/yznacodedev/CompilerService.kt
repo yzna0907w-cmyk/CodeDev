@@ -87,6 +87,9 @@ object CompilerService {
         require(projectFiles.values.all { it.length <= 500_000 }) {
             "A source file is too large for the remote runner (500 KB limit per file)."
         }
+        require(projectFiles.values.sumOf { it.length } <= 1_000_000) {
+            "The selected project exceeds the 1 MB remote-runner upload limit."
+        }
         val safeEntry = safeRelativePath(entryPath)
         val selectedSource = projectFiles[safeEntry]
             ?: throw IllegalArgumentException("The active source file was not found in the project.")
@@ -185,7 +188,7 @@ object CompilerService {
     private fun isSourceFile(path: String): Boolean =
         path.substringAfterLast('.', "").lowercase() in setOf(
             "c", "h", "cc", "cpp", "cxx", "hpp", "hxx", "java", "kt", "kts",
-            "py", "rs", "go", "js", "mjs", "ts", "rb", "php", "cs", "swift",
+            "py", "rs", "go", "js", "jsx", "mjs", "ts", "tsx", "rb", "php", "cs", "swift",
             "scala", "sh", "lua", "r", "pl", "dart"
         )
 }
