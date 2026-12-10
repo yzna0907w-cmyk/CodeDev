@@ -4,7 +4,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.webkit.WebView
+import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -153,6 +155,8 @@ private fun CodeDevApp() {
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
     var activeDestination by remember { mutableStateOf("Editor") }
+    var editorPresenceActive by remember { mutableStateOf(false) }
+    var editorActivityVersion by remember { mutableStateOf(0) }
     var compilerEndpoint by remember { mutableStateOf("") }
     var compilerToken by remember { mutableStateOf("") }
     var compilerRuntimes by remember { mutableStateOf<List<CompilerRuntime>>(emptyList()) }
@@ -177,10 +181,21 @@ private fun CodeDevApp() {
     val Bright = Color(0xFFF4EFF8)
     val Accent = Color(0xFFFF65B7)
     val Blue = if (dark && pureBlack) Color(0xFFB8B8B8) else Color(0xFFB69AFF)
-    var undoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
-    var redoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var undoHistory by remember(fileName) { mutableStateOf<List<String>>(emptyList()) }
+    var redoHistory by remember(fileName) { mutableStateOf<List<String>>(emptyList()) }
     val code = editor.text
     val editorScroll = rememberScrollState()
+
+    fun markEditorActive() {
+        editorPresenceActive = true
+        editorActivityVersion++
+    }
+
+    LaunchedEffect(editorActivityVersion, activeDestination) {
+        if (editorActivityVersion == 0 || activeDestination != "Editor") return@LaunchedEffect
+        delay(120_000)
+        editorPresenceActive = false
+    }
 
     fun updateEditor(next: androidx.compose.ui.text.input.TextFieldValue) {
         if (next.text != editor.text) {
@@ -224,12 +239,22 @@ private fun CodeDevApp() {
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
-            context.contentResolver.openInputStream(uri)?.use { editor = androidx.compose.ui.text.input.TextFieldValue(BufferedReader(InputStreamReader(it)).readText()) }
-                ?: error("Could not read this file")
-            fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "untitled"
+            workspace.write(fileName, code)
+            val importedName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                ?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+                ?: "untitled"
+            val importedText = context.contentResolver.openInputStream(uri)?.use {
+                BufferedReader(InputStreamReader(it)).readText()
+            } ?: error("Could not read this file")
+            fileName = importedName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "untitled" }
             language = CodeLanguage.fromName(fileName)
-            workspace.write(fileName, editor.text)
+            editor = androidx.compose.ui.text.input.TextFieldValue(importedText)
+            workspace.write(fileName, importedText)
             if (fileName !in projectFiles) projectFiles.add(fileName)
+            activeDestination = "Editor"
+            markEditorActive()
             status = "Imported $fileName"
         }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
     }
@@ -268,9 +293,9 @@ private fun CodeDevApp() {
                             Text("CodeDev", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text("Workspace  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
                         }
-                        HeaderAction("Files") { showFiles = true }
+                        HeaderAction("Files") { activeDestination = "Files"; showFiles = true }
                         Spacer(Modifier.width(7.dp))
-                        HeaderAction("Run", true) { showPreview = true; previewRevision++ }
+                        HeaderAction("Run", true) { activeDestination = "Run"; showPreview = true; previewRevision++ }
                     }
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
@@ -349,8 +374,9 @@ private fun CodeDevApp() {
             }
         ) { padding ->
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-                val compact = maxWidth < 380.dp
-                Column(Modifier.fillMaxSize()) {
+                val compact = maxWidth < 420.dp
+                val wide = maxWidth >= 720.dp
+                Column(Modifier.widthIn(max = 1100.dp).fillMaxSize().align(Alignment.TopCenter)) {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -364,9 +390,14 @@ private fun CodeDevApp() {
                                     .border(1.dp, if (selected) Accent.copy(alpha = .45f) else Line, RoundedCornerShape(9.dp))
                                     .clickable {
                                         runCatching {
+                                            workspace.write(fileName, code)
                                             editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
                                             fileName = path
                                             language = CodeLanguage.fromName(path)
+                                            undoHistory = emptyList()
+                                            redoHistory = emptyList()
+                                            activeDestination = "Editor"
+                                            markEditorActive()
                                             status = "Opened $path"
                                         }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
                                     }.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -383,11 +414,11 @@ private fun CodeDevApp() {
                     ) {
                         Text("CODE EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Spacer(Modifier.weight(1f))
-                        Text(if (compact) "Auto-complete" else "Suggestions · tap to insert", color = Blue, fontSize = 10.sp)
+                        Text(if (compact) "Tap to insert" else "Suggestions · tap to insert", color = Blue, fontSize = 10.sp)
                     }
                     Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Column(
-                            Modifier.width(if (compact) 28.dp else 36.dp).fillMaxHeight()
+                            Modifier.width(if (compact) 30.dp else if (wide) 44.dp else 36.dp).fillMaxHeight()
                                 .verticalScroll(editorScroll).padding(top = 14.dp, end = 6.dp),
                             horizontalAlignment = Alignment.End
                         ) {
@@ -402,7 +433,13 @@ private fun CodeDevApp() {
                         ) {
                             BasicTextField(
                                 value = editor,
-                                onValueChange = { updateEditor(it); status = "Unsaved changes" },
+                                onValueChange = { next ->
+                                val textChanged = next.text != code
+                                updateEditor(next)
+                                if (textChanged) status = "Unsaved changes"
+                                activeDestination = "Editor"
+                                markEditorActive()
+                            },
                                 modifier = Modifier.fillMaxSize().padding(if (compact) 11.dp else 15.dp).verticalScroll(editorScroll),
                                 textStyle = TextStyle(color = foreground, fontSize = if (compact) 12.sp else 13.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace),
                                 visualTransformation = CodeSyntaxHighlighting(language.label, dark),
@@ -438,7 +475,7 @@ private fun CodeDevApp() {
             }
         }
         if (showFiles) AlertDialog(
-            onDismissRequest = { showFiles = false },
+            onDismissRequest = { showFiles = false; activeDestination = "Editor" },
             containerColor = surface,
             title = { Text("Open a file", color = foreground) },
             text = {
@@ -449,9 +486,14 @@ private fun CodeDevApp() {
                         TextButton(
                             onClick = {
                                 runCatching {
+                                    workspace.write(fileName, code)
                                     editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
                                     fileName = path
                                     language = CodeLanguage.fromName(path)
+                                    undoHistory = emptyList()
+                                    redoHistory = emptyList()
+                                    activeDestination = "Editor"
+                                    markEditorActive()
                                     status = "Opened $path"
                                     showFiles = false
                                 }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
@@ -479,7 +521,7 @@ private fun CodeDevApp() {
                         dark = !dark
                         if (!dark) pureBlack = false
                     }) { Text(if (dark) "Light theme" else "Dark theme") }
-                    TextButton(onClick = { showFiles = false }) { Text("Close") }
+                    TextButton(onClick = { showFiles = false; activeDestination = "Editor" }) { Text("Close") }
                 }
             }
         )
@@ -507,6 +549,8 @@ private fun CodeDevApp() {
                         require(path !in projectFiles) { "That file already exists" }
                         workspace.write(path, "")
                         projectFiles.addAll(workspace.listFiles().filterNot { it in projectFiles })
+                        activeDestination = "Editor"
+                        markEditorActive()
                         fileName = path
                         language = CodeLanguage.fromName(path)
                         editor = androidx.compose.ui.text.input.TextFieldValue("")
@@ -554,7 +598,7 @@ private fun CodeDevApp() {
             dismissButton = { TextButton(onClick = { showFindReplace = false }) { Text("Cancel") } }
         )
         if (showPreview) androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showPreview = false },
+            onDismissRequest = { showPreview = false; activeDestination = "Editor" },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(
@@ -582,7 +626,7 @@ private fun CodeDevApp() {
                             )
                         }
                         TextButton(onClick = { previewRevision++ }) { Text("Refresh") }
-                        TextButton(onClick = { showPreview = false }) { Text("Close") }
+                        TextButton(onClick = { showPreview = false; activeDestination = "Editor" }) { Text("Close") }
                     }
                     Spacer(Modifier.height(8.dp))
                     val currentPreviewRevision = previewRevision
@@ -603,6 +647,10 @@ private fun CodeDevApp() {
                                 settings.domStorageEnabled = true
                                 settings.allowFileAccess = false
                                 settings.allowContentAccess = false
+                                settings.javaScriptCanOpenWindowsAutomatically = false
+                                settings.setSupportMultipleWindows(false)
+                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                settings.safeBrowsingEnabled = true
                                 setBackgroundColor(android.graphics.Color.WHITE)
                             }
                         },
@@ -631,7 +679,7 @@ private fun CodeDevApp() {
             }
         }
         if (showCompiler) androidx.compose.ui.window.Dialog(
-            onDismissRequest = { if (!compilerBusy) showCompiler = false },
+            onDismissRequest = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(
@@ -853,29 +901,25 @@ private fun CodeDevApp() {
                     Spacer(Modifier.height(14.dp))
                     Text("HTML, CSS and JavaScript can also run locally through the Web preview. Remote runtimes are supplied by your configured compiler server; CodeDev does not bundle every language compiler.", color = subtle, fontSize = 10.sp)
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { if (!compilerBusy) showCompiler = false }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+                    TextButton(onClick = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
                 }
             }
         }
         val cursorLine = editor.text
             .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
             .count { it == '\n' } + 1
-        LaunchedEffect(fileName, language) {
-            delay(350)
-            val assetKey = when (language) {
-                CodeLanguage.HTML -> "html"
-                CodeLanguage.CSS -> "css"
-                CodeLanguage.JAVASCRIPT -> "javascript"
-                else -> "codedev"
-            }
-            val hasLanguageArtwork = assetKey != "codedev"
-            val details = "Editing " + fileName.take(120)
-            val presenceState = if (hasLanguageArtwork) "Writing " + language.label else "Code workspace"
+        LaunchedEffect(fileName, language, cursorLine, activeDestination, editorPresenceActive) {
+            delay(650)
+            val isEditing = editorPresenceActive && activeDestination == "Editor" && language != CodeLanguage.TEXT
+            val languageAsset = if (isEditing) DiscordLanguageAssets.keyFor(language.name) else null
+            val largeAsset = languageAsset ?: "codedev"
+            val details = if (isEditing) "Editing " + fileName.take(120) else "Code workspace"
+            val presenceState = if (isEditing) language.label + " • Line " + cursorLine else "Your coding workspace"
             runCatching {
                 DiscordPresenceBridge.updatePresence(
-                    details, presenceState.take(128), assetKey,
-                    if (hasLanguageArtwork) language.label else "CodeDev",
-                    if (hasLanguageArtwork) "codedev" else ""
+                    details, presenceState.take(128), largeAsset,
+                    if (languageAsset != null) language.label else "CodeDev",
+                    if (languageAsset != null) "codedev" else ""
                 )
                 discordStatus = "Automatic · " + presenceState
             }.onFailure {
@@ -898,7 +942,7 @@ private fun CodeDevApp() {
             text = {
                 Column {
                     Text(
-                        "Rich Presence updates automatically when you open or switch files. HTML, CSS and JavaScript use their own artwork with the CodeDev icon as the small badge. Other files use the CodeDev artwork.",
+                        "Rich Presence follows active editing. Each supported language has its own large image with the CodeDev icon as the small badge. After two minutes without editor activity, only the CodeDev image is shown.",
                         color = subtle
                     )
                     Spacer(Modifier.height(12.dp))
