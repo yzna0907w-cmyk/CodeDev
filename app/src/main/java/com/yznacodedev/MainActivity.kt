@@ -134,6 +134,7 @@ private fun CodeDevApp() {
     }
     var status by remember { mutableStateOf("All changes saved locally") }
     var showPreview by remember { mutableStateOf(false) }
+    var previewRevision by remember { mutableStateOf(0) }
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
@@ -250,7 +251,7 @@ private fun CodeDevApp() {
                                 .onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
                         }
                         Spacer(Modifier.width(6.dp))
-                        HeaderAction("Run", true) { showPreview = true }
+                        HeaderAction("Run", true) { showPreview = true; previewRevision++ }
                         Spacer(Modifier.width(6.dp))
                         HeaderAction("Discord") { showDiscord = true }
                     }
@@ -299,7 +300,7 @@ private fun CodeDevApp() {
                                         when (destination) {
                                             "Editor" -> { activeDestination = "Editor"; showFiles = false; showPreview = false; showCompiler = false }
                                             "Files" -> { activeDestination = "Files"; showFiles = true }
-                                            "Run" -> { activeDestination = "Run"; showPreview = true }
+                                            "Run" -> { activeDestination = "Run"; showPreview = true; previewRevision++ }
                                             "Compilers" -> { activeDestination = "Compilers"; showCompiler = true }
                                         }
                                     }
@@ -502,25 +503,44 @@ private fun CodeDevApp() {
             },
             dismissButton = { TextButton(onClick = { showFindReplace = false }) { Text("Cancel") } }
         )
-        if (showPreview) AlertDialog(
+        if (showPreview) androidx.compose.ui.window.Dialog(
             onDismissRequest = { showPreview = false },
-            containerColor = surface,
-            title = { Text("Live preview", color = foreground) },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(
-                        when (language) {
-                            CodeLanguage.CSS -> "Previewing this stylesheet in a sample page."
-                            CodeLanguage.JAVASCRIPT -> "Running this JavaScript module in the project preview."
-                            CodeLanguage.HTML -> "Previewing the HTML page with local CSS and JavaScript files."
-                            else -> "The web preview supports HTML, CSS and JavaScript."
-                        },
-                        color = subtle,
-                        fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(10.dp))
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                color = surface,
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+            ) {
+                Column(Modifier.fillMaxSize().padding(12.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Web Preview", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                when (language) {
+                                    CodeLanguage.CSS -> "Project page · CSS"
+                                    CodeLanguage.JAVASCRIPT -> "Project page · JavaScript"
+                                    CodeLanguage.HTML -> "HTML · CSS · JavaScript"
+                                    else -> "HTML · CSS · JavaScript"
+                                },
+                                color = subtle,
+                                fontSize = 11.sp
+                            )
+                        }
+                        TextButton(onClick = { previewRevision++ }) { Text("Refresh") }
+                        TextButton(onClick = { showPreview = false }) { Text("Close") }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     AndroidView(
-                        modifier = Modifier.fillMaxWidth().height(390.dp).background(Color.White, RoundedCornerShape(10.dp)),
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                            .background(Color.White, RoundedCornerShape(10.dp)),
                         factory = { ctx ->
                             WebView(ctx).apply {
                                 webViewClient = object : WebViewClient() {
@@ -539,17 +559,29 @@ private fun CodeDevApp() {
                             }
                         },
                         update = { web ->
+                            // Reading this value makes Refresh rebuild and reload the preview.
+                            val refreshVersion = previewRevision
                             val project = workspace.readAll().toMutableMap()
                             project[fileName] = code
-                            val html = WebPreviewBuilder.build(fileName, project)
-                            web.loadDataWithBaseURL("https://codedev.local/", html, "text/html", "UTF-8", null)
+                            val html = WebPreviewBuilder.buildProjectPreview(fileName, project)
+                            web.loadDataWithBaseURL(
+                                "https://codedev.local/?refresh=$refreshVersion",
+                                html,
+                                "text/html",
+                                "UTF-8",
+                                null
+                            )
                         }
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "JavaScript console and runtime errors appear inside the preview. Changes are saved to the project automatically.",
+                        color = subtle,
+                        fontSize = 10.sp
+                    )
                 }
-            },
-            confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } },
-            dismissButton = { TextButton(onClick = { showPreview = false; saveFile.launch(fileName) }) { Text("Save") } }
-        )
+            }
+        }
         if (showCompiler) androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!compilerBusy) showCompiler = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
