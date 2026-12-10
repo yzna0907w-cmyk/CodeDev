@@ -3,6 +3,7 @@ package com.yznacodedev
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 data class CompilerRuntime(
@@ -31,14 +32,33 @@ data class CompilerExecution(
 object CompilerService {
     fun normalizeApiRoot(endpoint: String): String {
         val trimmed = endpoint.trim().trimEnd('/')
-        require(trimmed.startsWith("https://") || trimmed.startsWith("http://localhost") ||
-            trimmed.startsWith("http://127.0.0.1") || trimmed.startsWith("http://10.")) {
-            "Enter an HTTPS compiler endpoint (local development hosts are also accepted)."
+        require(trimmed.isNotBlank()) { "Enter a compiler server URL." }
+        val uri = runCatching { URI(trimmed) }.getOrElse {
+            throw IllegalArgumentException("Enter a valid compiler server URL.")
         }
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase()
+        require(host != null && uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "The compiler URL must contain a host and must not include credentials, a query, or a fragment."
+        }
+        val localHost = host == "localhost" || host == "::1" || host == "127.0.0.1"
+        val privateIpv4 = host.split(".").let { parts ->
+            if (parts.size != 4) false else {
+                val octets = parts.mapNotNull { it.toIntOrNull() }
+                octets.size == 4 && octets.all { it in 0..255 } &&
+                    (octets[0] == 10 || (octets[0] == 192 && octets[1] == 168) ||
+                        (octets[0] == 172 && octets[1] in 16..31))
+            }
+        }
+        require(scheme == "https" || (scheme == "http" && (localHost || privateIpv4))) {
+            "Use HTTPS for remote servers. HTTP is allowed only for localhost or a private LAN address."
+        }
+        require(uri.port == -1 || uri.port in 1..65535) { "The compiler server port is invalid." }
+        val normalized = uri.normalize().toASCIIString().trimEnd('/')
         return when {
-            trimmed.endsWith("/api/v2/piston") -> trimmed
-            trimmed.endsWith("/api/v2") -> trimmed
-            else -> "$trimmed/api/v2"
+            normalized.endsWith("/api/v2/piston") -> normalized
+            normalized.endsWith("/api/v2") -> normalized
+            else -> "$normalized/api/v2"
         }
     }
 
