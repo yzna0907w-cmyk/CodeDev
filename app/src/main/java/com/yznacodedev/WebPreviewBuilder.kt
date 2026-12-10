@@ -24,7 +24,7 @@ object WebPreviewBuilder {
         if (selected != htmlEntry) {
             when (extension) {
                 "css" -> {
-                    val alreadyLinked = Regex("""(?is)<link\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>""")
+                    val alreadyLinked = Regex("""(?is)<link\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>""")
                         .findAll(source)
                         .any { resolveReference(htmlEntry, it.groupValues[1]) == selected }
                     if (!alreadyLinked) {
@@ -33,7 +33,7 @@ object WebPreviewBuilder {
                     }
                 }
                 "js", "mjs" -> {
-                    val alreadyLinked = Regex("""(?is)<script\\b([^>]*)\\bsrc\\s*=\\s*["']([^"']+)["'][^>]*>\\s*</script>""")
+                    val alreadyLinked = Regex("""(?is)<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["'][^>]*>\s*</script>""")
                         .findAll(source)
                         .any { resolveReference(htmlEntry, it.groupValues[2]) == selected }
                     if (!alreadyLinked) {
@@ -47,12 +47,10 @@ object WebPreviewBuilder {
         return addConsole(html)
     }
 
-    private fun injectBefore(html: String, closingTag: Regex, content: String): String =
-        if (closingTag.containsMatchIn(html)) {
-            closingTag.replaceFirst(html, content + closingTag.find(html)!!.value)
-        } else {
-            html + content
-        }
+    private fun injectBefore(html: String, closingTag: Regex, content: String): String {
+        val match = closingTag.find(html) ?: return html + content
+        return html.replaceRange(match.range.first, match.range.first, content)
+    }
 
     fun build(entryPath: String, files: Map<String, String>): String {
         val entry = normalize(entryPath)
@@ -129,7 +127,7 @@ object WebPreviewBuilder {
                     if(typeof value==="string")return value;
                     try{return JSON.stringify(value);}catch(_){return String(value);}
                   }).join(" ");
-                  var box=panel();box.textContent+=(box.textContent?"\\n":"")+level+": "+line;
+                  var box=panel();box.textContent+=(box.textContent?"\n":"")+level+": "+line;
                 }catch(_){}
               }
               ["log","info","warn","error"].forEach(function(level){
