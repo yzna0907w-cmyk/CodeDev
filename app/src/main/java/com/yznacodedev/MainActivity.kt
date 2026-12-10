@@ -45,14 +45,14 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 
-private val Ink = Color(0xFF0B0E12)
-private val Panel = Color(0xFF121820)
-private val Raised = Color(0xFF19232D)
-private val Line = Color(0xFF263341)
-private val Muted = Color(0xFF8493A3)
-private val Bright = Color(0xFFE8EEF5)
-private val Accent = Color(0xFF78DCC8)
-private val Blue = Color(0xFF83B7FF)
+private val Ink = Color(0xFF09080D)
+private val Panel = Color(0xFF121019)
+private val Raised = Color(0xFF1D1926)
+private val Line = Color(0xFF30283B)
+private val Muted = Color(0xFF9A91A8)
+private val Bright = Color(0xFFF4EFF8)
+private val Accent = Color(0xFFFF65B7)
+private val Blue = Color(0xFFB69AFF)
 
 class MainActivity : ComponentActivity() {
     private val discordHandler = Handler(Looper.getMainLooper())
@@ -119,6 +119,20 @@ private enum class CodeLanguage(val label: String, val extension: String) {
 @Composable
 private fun CodeDevApp() {
     val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("codedev_profile", android.content.Context.MODE_PRIVATE) }
+    var hasEntered by remember { mutableStateOf(preferences.getBoolean("entered", false)) }
+    var profileName by remember { mutableStateOf(preferences.getString("name", "").orEmpty()) }
+    if (!hasEntered) {
+        CodeDevWelcomeScreen(
+            initialName = profileName,
+            onContinue = { name ->
+                profileName = name
+                preferences.edit().putString("name", name).putBoolean("entered", true).apply()
+                hasEntered = true
+            }
+        )
+        return
+    }
     val workspace = remember(context) {
         WorkspaceStore(File(context.filesDir, "workspace")).apply { createStarterProject() }
     }
@@ -236,54 +250,66 @@ private fun CodeDevApp() {
             topBar = {
                 Column(Modifier.background(surface)) {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("CodeDev", color = foreground, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            Text("A focused space for building", color = subtle, fontSize = 11.sp)
+                        Box(Modifier.size(38.dp).background(Accent.copy(alpha = .14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                            Text("</>", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
                         }
-                        HeaderAction("Explorer") { showFiles = true }
-                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text("CodeDev", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Workspace  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
+                        }
+                        HeaderAction("Files") { showFiles = true }
+                        Spacer(Modifier.width(7.dp))
+                        HeaderAction("Run", true) { showPreview = true; previewRevision++ }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.weight(1f).background(Raised, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).background(Accent, CircleShape))
+                                Text(fileName, Modifier.padding(start = 8.dp).weight(1f), color = foreground, fontSize = 12.sp, maxLines = 1)
+                                Text(language.label, color = Blue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
                         HeaderAction("Save") {
                             runCatching { workspace.write(fileName, code) }
-                                .onSuccess { status = "Saved $fileName in project" }
+                                .onSuccess { status = "Saved $fileName" }
                                 .onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
                         }
                         Spacer(Modifier.width(6.dp))
-                        HeaderAction("Run", true) { showPreview = true; previewRevision++ }
-                        Spacer(Modifier.width(6.dp))
-                        HeaderAction("Discord") { showDiscord = true }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().height(46.dp).border(width = 1.dp, color = Line.copy(alpha = .65f)),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.padding(start = 16.dp).size(7.dp).background(Accent, CircleShape))
-                        Text(fileName, Modifier.weight(1f).padding(start = 9.dp), color = foreground, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(language.label, Modifier.padding(horizontal = 12.dp).background(Raised, RoundedCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, fontSize = 11.sp)
+                        HeaderAction("⋯") { showDiscord = true }
                     }
                 }
             },
             bottomBar = {
                 Column(Modifier.background(surface)) {
                     Divider(color = Line)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).background(if (status.contains("failed", true)) Color(0xFFFF8A80) else Accent, CircleShape))
-                        Text(status, Modifier.weight(1f).padding(start = 8.dp), color = subtle, fontSize = 11.sp, maxLines = 1)
-                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\n' } + 1}", color = subtle, fontSize = 11.sp)
-                        Text("  UTF-8", color = subtle, fontSize = 11.sp)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(6.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
+                        Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 10.sp, maxLines = 1)
+                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\\n' } + 1}", color = subtle, fontSize = 10.sp)
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Undo", Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable { undo() }.padding(horizontal = 10.dp, vertical = 8.dp), color = foreground, fontSize = 11.sp)
-                        Text("Redo", Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable { redo() }.padding(horizontal = 10.dp, vertical = 8.dp), color = foreground, fontSize = 11.sp)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Undo", Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable { undo() }.padding(horizontal = 12.dp, vertical = 9.dp), color = foreground, fontSize = 11.sp)
+                        Text("Redo", Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable { redo() }.padding(horizontal = 12.dp, vertical = 9.dp), color = foreground, fontSize = 11.sp)
                         listOf("<", ">", "/", "{", "}", "(", ")", ";", "=", "\"").forEach { symbol ->
-                            Box(Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable {
+                            Box(Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
                                 val p = editor.selection.start.coerceIn(0, code.length)
                                 val next = code.substring(0, p) + symbol + code.substring(p)
                                 updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(p + symbol.length)))
-                            }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text(symbol, color = foreground, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            }.padding(horizontal = 13.dp, vertical = 9.dp)) {
+                                Text(symbol, color = Blue, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
                     }
@@ -295,7 +321,7 @@ private fun CodeDevApp() {
                             val selected = activeDestination == destination
                             Box(
                                 Modifier.weight(1f)
-                                    .background(if (selected) Accent.copy(alpha = .16f) else Raised, RoundedCornerShape(9.dp))
+                                    .background(if (selected) Accent.copy(alpha = .16f) else Raised, RoundedCornerShape(10.dp))
                                     .clickable {
                                         when (destination) {
                                             "Editor" -> { activeDestination = "Editor"; showFiles = false; showPreview = false; showCompiler = false }
@@ -304,7 +330,7 @@ private fun CodeDevApp() {
                                             "Compilers" -> { activeDestination = "Compilers"; showCompiler = true }
                                         }
                                     }
-                                    .padding(vertical = 10.dp),
+                                    .padding(vertical = 11.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(destination, color = if (selected) Accent else foreground, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -314,82 +340,90 @@ private fun CodeDevApp() {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    projectFiles.forEach { path ->
-                        val selected = path == fileName
-                        Text(
-                            path.substringAfterLast('/'),
-                            Modifier.background(if (selected) Raised else surface, RoundedCornerShape(8.dp))
-                                .clickable {
-                                    runCatching {
-                                        editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
-                                        fileName = path
-                                        language = CodeLanguage.fromName(path)
-                                        status = "Opened $path"
-                                    }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
-                                }
-                                .padding(horizontal = 11.dp, vertical = 8.dp),
-                            color = if (selected) Accent else subtle,
-                            fontSize = 11.sp,
-                            maxLines = 1
-                        )
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                val compact = maxWidth < 380.dp
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        projectFiles.forEach { path ->
+                            val selected = path == fileName
+                            Text(
+                                path.substringAfterLast('/'),
+                                Modifier.background(if (selected) Accent.copy(alpha = .16f) else surface, RoundedCornerShape(9.dp))
+                                    .border(1.dp, if (selected) Accent.copy(alpha = .45f) else Line, RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        runCatching {
+                                            editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
+                                            fileName = path
+                                            language = CodeLanguage.fromName(path)
+                                            status = "Opened $path"
+                                        }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
+                                    }.padding(horizontal = 12.dp, vertical = 9.dp),
+                                color = if (selected) Accent else subtle, fontSize = 11.sp, maxLines = 1
+                            )
+                        }
+                        Text("+", Modifier.background(Raised, RoundedCornerShape(9.dp)).clickable {
+                            newFilePath = ""; showNewFile = true
+                        }.padding(horizontal = 14.dp, vertical = 8.dp), color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(
-                        "+",
-                        Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
-                            newFilePath = ""
-                            showNewFile = true
-                        }.padding(horizontal = 13.dp, vertical = 7.dp),
-                        color = Accent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("Auto suggestions", color = Accent, fontSize = 10.sp)
-                }
-                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
-                    Column(Modifier.width(34.dp).fillMaxHeight().verticalScroll(editorScroll).padding(top = 12.dp), horizontalAlignment = Alignment.End) {
-                        repeat(maxOf(1, code.count { it == '\n' } + 1)) { index ->
-                            Text((index + 1).toString(), color = subtle.copy(alpha = .65f), fontSize = 12.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("CODE EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (compact) "Auto-complete" else "Suggestions · tap to insert", color = Blue, fontSize = 10.sp)
+                    }
+                    Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Column(
+                            Modifier.width(if (compact) 28.dp else 36.dp).fillMaxHeight()
+                                .verticalScroll(editorScroll).padding(top = 14.dp, end = 6.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            repeat(maxOf(1, code.count { it == '\\n' } + 1)) { index ->
+                                Text((index + 1).toString(), color = subtle.copy(alpha = .7f), fontSize = 11.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .background(surface, RoundedCornerShape(14.dp))
+                                .border(1.dp, Line, RoundedCornerShape(14.dp))
+                        ) {
+                            BasicTextField(
+                                value = editor,
+                                onValueChange = { updateEditor(it); status = "Unsaved changes" },
+                                modifier = Modifier.fillMaxSize().padding(if (compact) 11.dp else 15.dp).verticalScroll(editorScroll),
+                                textStyle = TextStyle(color = foreground, fontSize = if (compact) 12.sp else 13.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace),
+                                visualTransformation = CodeSyntaxHighlighting(language.label, dark),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
+                            )
+                            if (code.isEmpty()) Text("Start writing your code…", Modifier.padding(14.dp), color = subtle, fontSize = 12.sp)
                         }
                     }
-                    Box(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, end = 4.dp, bottom = 8.dp).background(surface, RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp))) {
-                        BasicTextField(
-                            value = editor,
-                            onValueChange = { updateEditor(it); status = "Unsaved changes" },
-                            modifier = Modifier.fillMaxSize().padding(14.dp).verticalScroll(editorScroll),
-                            textStyle = TextStyle(color = foreground, fontSize = 13.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace),
-                            visualTransformation = CodeSyntaxHighlighting(language.label, dark),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
-                        )
-                        if (code.isEmpty()) Text("Start typing…", Modifier.padding(14.dp), color = subtle, fontSize = 13.sp)
-                    }
-                }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("SUGGESTIONS", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("Tap to insert · never inserts by itself", color = subtle, fontSize = 9.sp)
-                    }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        suggestions.forEach { suggestion ->
-                            Text(suggestion, Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
-                                val p = editor.selection.start.coerceIn(0, code.length)
-                                val before = code.substring(0, p)
-                                val match = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty()
-                                val start = p - match.length
-                                val next = code.substring(0, start) + suggestion + code.substring(p)
-                                updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(start + suggestion.length)))
-                                status = "Inserted suggestion"
-                            }.padding(horizontal = 11.dp, vertical = 8.dp), color = Blue, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("QUICK INSERT", color = subtle, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("Suggestions", color = Blue, fontSize = 9.sp)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 7.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            suggestions.forEach { suggestion ->
+                                Text(suggestion, Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
+                                    val p = editor.selection.start.coerceIn(0, code.length)
+                                    val before = code.substring(0, p)
+                                    val match = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty()
+                                    val start = p - match.length
+                                    val next = code.substring(0, start) + suggestion + code.substring(p)
+                                    updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(start + suggestion.length)))
+                                    status = "Inserted suggestion"
+                                }.padding(horizontal = 11.dp, vertical = 8.dp), color = Blue, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                            }
                         }
                     }
                 }
@@ -865,6 +899,74 @@ private fun CodeDevApp() {
                 }
             }
         )
+    }
+}
+
+
+@Composable
+private fun CodeDevWelcomeScreen(initialName: String, onContinue: (String) -> Unit) {
+    var name by remember { mutableStateOf(initialName) }
+    var showNameError by remember { mutableStateOf(false) }
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Ink, surface = Panel, primary = Accent, onBackground = Bright,
+        onSurface = Bright, secondary = Blue
+    )) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(Ink).padding(horizontal = 22.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val compact = maxHeight < 700.dp
+            Column(
+                Modifier.fillMaxWidth().widthIn(max = 460.dp)
+                    .background(Panel, RoundedCornerShape(26.dp))
+                    .border(1.dp, Line, RoundedCornerShape(26.dp))
+                    .padding(if (compact) 22.dp else 28.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Box(Modifier.size(58.dp).background(Accent.copy(alpha = .14f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                    Text("</>", color = Accent, fontSize = 22.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
+                }
+                Spacer(Modifier.height(26.dp))
+                Text("WELCOME TO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("CodeDev", color = Bright, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(9.dp))
+                Text("Your code. Your workspace.\nBuild something worth sharing.", color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+                Spacer(Modifier.height(26.dp))
+                Text("Set up your workspace", color = Bright, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; showNameError = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Your display name") },
+                    placeholder = { Text("Developer") },
+                    shape = RoundedCornerShape(13.dp),
+                    isError = showNameError,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Accent, unfocusedBorderColor = Line,
+                        focusedLabelColor = Accent, cursorColor = Accent
+                    )
+                )
+                Spacer(Modifier.height(7.dp))
+                Text("No account or password required. Your projects stay on this device.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                if (showNameError) {
+                    Spacer(Modifier.height(5.dp))
+                    Text("Enter a display name to continue.", color = Color(0xFFFF8A9B), fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(22.dp))
+                Button(
+                    onClick = { if (name.isBlank()) showNameError = true else onContinue(name.trim()) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF210D1A))
+                ) {
+                    Text("Open my workspace", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("HTML  ·  CSS  ·  JavaScript  ·  Python  ·  C++", color = Muted, fontSize = 10.sp)
+            }
+        }
     }
 }
 
