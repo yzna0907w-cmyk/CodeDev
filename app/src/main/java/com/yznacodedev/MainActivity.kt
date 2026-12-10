@@ -53,6 +53,27 @@ private val Accent = Color(0xFF78DCC8)
 private val Blue = Color(0xFF83B7FF)
 
 class MainActivity : ComponentActivity() {
+    external fun nativeStartPresence(): Boolean
+    external fun nativeStopPresence()
+
+    fun startDiscordPresence(): Boolean = runCatching {
+        com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(this)
+        nativeStartPresence()
+    }.getOrDefault(false)
+
+    fun stopDiscordPresence() {
+        runCatching { nativeStopPresence() }
+    }
+
+    override fun onDestroy() {
+        stopDiscordPresence()
+        super.onDestroy()
+    }
+
+    companion object {
+        init { System.loadLibrary("codedev_discord") }
+    }
+
     private val discordHandler = Handler(Looper.getMainLooper())
     private val discordCallbackLoop = object : Runnable {
         override fun run() {
@@ -117,6 +138,7 @@ private fun CodeDevApp() {
     var showPreview by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
+    var discordConnectionStatus by remember { mutableStateOf("Disconnected") }
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
