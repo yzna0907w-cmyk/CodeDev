@@ -152,7 +152,6 @@ private fun CodeDevApp() {
     var status by remember { mutableStateOf("All changes saved locally") }
     var showPreview by remember { mutableStateOf(false) }
     var previewRevision by remember { mutableStateOf(0) }
-    var showFiles by remember { mutableStateOf(false) }
     var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
     var extractingArchive by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
@@ -394,7 +393,6 @@ private fun CodeDevApp() {
                                     .background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
                                     .clickable {
                                         activeDestination = destination
-                                        showFiles = false
                                         showPreview = false
                                         showCompiler = false
                                         if (destination == "Editor") markEditorActive()
@@ -544,57 +542,6 @@ private fun CodeDevApp() {
                 }
             }
         }
-        if (showFiles) AlertDialog(
-            onDismissRequest = { showFiles = false; activeDestination = "Editor" },
-            containerColor = surface,
-            title = { Text("Open a file", color = foreground) },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    Text("PROJECT FILES", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    projectFiles.forEach { path ->
-                        TextButton(
-                            onClick = {
-                                runCatching {
-                                    workspace.write(fileName, code)
-                                    editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
-                                    fileName = path
-                                    language = CodeLanguage.fromName(path)
-                                    undoHistory = emptyList()
-                                    redoHistory = emptyList()
-                                    activeDestination = "Editor"
-                                    markEditorActive()
-                                    status = "Opened $path"
-                                    showFiles = false
-                                }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(path, color = if (path == fileName) Accent else foreground) }
-                    }
-                }
-            },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = { showFiles = false; showNewFile = true; newFilePath = "" }) { Text("New file") }
-                    TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }) { Text("Import") }
-                    TextButton(onClick = { showFiles = false; showFindReplace = true }) { Text("Find / Replace") }
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        dark = true
-                        pureBlack = !pureBlack
-                        preferences.edit().putBoolean("pure_black_theme", pureBlack).apply()
-                    }) { Text(if (pureBlack) "Midnight theme" else "Pure black") }
-                    TextButton(onClick = {
-                        dark = !dark
-                        if (!dark) pureBlack = false
-                    }) { Text(if (dark) "Light theme" else "Dark theme") }
-                    TextButton(onClick = { showFiles = false; activeDestination = "Editor" }) { Text("Close") }
-                }
-            }
-        )
         if (showNewFile) AlertDialog(
             onDismissRequest = { showNewFile = false },
             containerColor = surface,
