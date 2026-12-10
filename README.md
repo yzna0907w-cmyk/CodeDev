@@ -10,7 +10,7 @@ CodeDev is a native Android code editor built with Kotlin and Jetpack Compose.
 - Import and export files through Android's document picker.
 - Find and replace all matches, plus undo and redo history.
 - Toggle between dark and light editor themes.
-- Recognises HTML, CSS, JavaScript, Kotlin, C and C++ source extensions.
+- Recognises HTML, CSS, JavaScript, TypeScript, Python, Java, Kotlin, Rust, Go, C, C++, JSON, SQL, Shell, Ruby, PHP and Swift source extensions.
 - Lightweight syntax highlighting, line numbers and manual contextual completions.
 - A compact bottom navigation bar provides direct access to Editor, Files, Run and Compilers.
 - A runtime capability panel distinguishes actual local execution from language editing support.
@@ -20,7 +20,9 @@ CodeDev is a native Android code editor built with Kotlin and Jetpack Compose.
 
 The preview runs HTML, CSS and JavaScript in Android WebView. Local stylesheet and script references are bundled into the preview so an HTML entry file can load the other files in the project. JavaScript runs as an ES module in its own runner page, and console output and runtime errors are displayed in the preview panel.
 
-The preview is an on-device web runtime, not a native compiler. The Compilers panel lists the shipped execution engines: HTML, CSS and JavaScript run locally in Android WebView; Kotlin, C and C++ currently have editing and highlighting only. Native compiler toolchains are not bundled in this APK, and CodeDev does not label those languages as runnable.
+The preview is an on-device web runtime, not a native compiler. The Code Runner also supports a Piston-compatible compiler server: enter an HTTPS endpoint, load its live runtime list, select a language/version, provide optional stdin, and run the current project. The client sends the active source and other recognised source files in the project to that server only when **Run current project** is tapped, then displays compiler output, runtime output and the exit code. The authorization token is session-only and is not saved by CodeDev.
+
+No native multi-language compiler service is bundled or preconfigured in this APK. You must provide a Piston-compatible server that you control or are authorized to use. The upstream public Piston API may require authorization, so CodeDev does not assume that a free public endpoint is available. HTML/CSS/JavaScript preview remains available locally in Android WebView.
 
 The preview blocks external navigation and external network resource requests. This keeps project previews self-contained and avoids exposing private workspace files to remote pages.
 
