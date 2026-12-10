@@ -14,9 +14,9 @@ object DiscordPresenceBridge {
         nativeInitialize()
     }
 
-    fun updatePresence(details: String, state: String) {
+    fun updatePresence(details: String, state: String, largeImage: String, largeText: String, smallImage: String) {
         check(loaded) { "Discord SDK is not initialized" }
-        nativeUpdatePresence(details, state)
+        nativeUpdatePresence(details, state, largeImage, largeText, smallImage)
     }
 
     fun clearPresence() {
@@ -35,7 +35,7 @@ object DiscordPresenceBridge {
     }
 
     private external fun nativeInitialize()
-    private external fun nativeUpdatePresence(details: String, state: String)
+    private external fun nativeUpdatePresence(details: String, state: String, largeImage: String, largeText: String, smallImage: String)
     private external fun nativeClearPresence()
     private external fun nativeRunCallbacks()
     private external fun nativeGetStatus(): String

@@ -4,11 +4,13 @@
 #include <jni.h>
 #include <memory>
 #include <string>
+#include <ctime>
 
 namespace {
 constexpr uint64_t kApplicationId = 1580248222146756711ULL;
 std::unique_ptr<discordpp::Client> gClient;
 std::string gLastStatus = "Discord presence is inactive";
+std::time_t gSessionStart = 0;
 
 std::string fromJava(JNIEnv* env, jstring value) {
     if (value == nullptr) return {};
@@ -30,12 +32,13 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeInitialize(JNIEnv*, jobject) {
 
     gClient = std::make_unique<discordpp::Client>();
     gClient->SetApplicationId(kApplicationId);
+    gSessionStart = std::time(nullptr);
     gLastStatus = "Discord SDK initialized for direct Rich Presence RPC";
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_yznacodedev_DiscordPresenceBridge_nativeUpdatePresence(
-    JNIEnv* env, jobject, jstring details, jstring state) {
+    JNIEnv* env, jobject, jstring details, jstring state, jstring largeImage, jstring largeText, jstring smallImage) {
     if (!gClient) {
         gLastStatus = "Discord SDK is not initialized";
         return;
@@ -43,12 +46,26 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeUpdatePresence(
 
     const std::string detailsText = fromJava(env, details);
     const std::string stateText = fromJava(env, state);
+    const std::string largeImageText = fromJava(env, largeImage);
+    const std::string largeTextText = fromJava(env, largeText);
+    const std::string smallImageText = fromJava(env, smallImage);
 
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Playing);
     activity.SetName("CodeDev");
     if (!detailsText.empty()) activity.SetDetails(detailsText);
     if (!stateText.empty()) activity.SetState(stateText);
+    discordpp::ActivityAssets assets;
+    if (!largeImageText.empty()) assets.SetLargeImage(largeImageText);
+    if (!largeTextText.empty()) assets.SetLargeText(largeTextText);
+    if (!smallImageText.empty()) {
+        assets.SetSmallImage(smallImageText);
+        assets.SetSmallText("CodeDev");
+    }
+    activity.SetAssets(assets);
+    discordpp::ActivityTimestamps timestamps;
+    timestamps.SetStart(gSessionStart);
+    activity.SetTimestamps(timestamps);
 
     gLastStatus = "Sending Rich Presence update";
     gClient->UpdateRichPresence(

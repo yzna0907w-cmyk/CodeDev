@@ -164,11 +164,19 @@ private fun CodeDevApp() {
     var compilerBusy by remember { mutableStateOf(false) }
     val compilerScope = rememberCoroutineScope()
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
-    var discordPresenceEnabled by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
     var dark by remember { mutableStateOf(true) }
+    var pureBlack by remember { mutableStateOf(preferences.getBoolean("pure_black_theme", false)) }
+    val Ink = if (dark && pureBlack) Color.Black else Color(0xFF09080D)
+    val Panel = if (dark && pureBlack) Color(0xFF080808) else Color(0xFF121019)
+    val Raised = if (dark && pureBlack) Color(0xFF111111) else Color(0xFF1D1926)
+    val Line = if (dark && pureBlack) Color(0xFF242424) else Color(0xFF30283B)
+    val Muted = if (dark && pureBlack) Color(0xFF969696) else Color(0xFF9A91A8)
+    val Bright = Color(0xFFF4EFF8)
+    val Accent = Color(0xFFFF65B7)
+    val Blue = if (dark && pureBlack) Color(0xFFB8B8B8) else Color(0xFFB69AFF)
     var undoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     val code = editor.text
@@ -295,7 +303,7 @@ private fun CodeDevApp() {
                     ) {
                         Box(Modifier.size(6.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
                         Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 10.sp, maxLines = 1)
-                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\\n' } + 1}", color = subtle, fontSize = 10.sp)
+                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 10.sp)
                     }
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 5.dp),
@@ -383,7 +391,7 @@ private fun CodeDevApp() {
                                 .verticalScroll(editorScroll).padding(top = 14.dp, end = 6.dp),
                             horizontalAlignment = Alignment.End
                         ) {
-                            repeat(maxOf(1, code.count { it == '\\n' } + 1)) { index ->
+                            repeat(maxOf(1, code.count { it.code == 10 } + 1)) { index ->
                                 Text((index + 1).toString(), color = subtle.copy(alpha = .7f), fontSize = 11.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
@@ -462,7 +470,15 @@ private fun CodeDevApp() {
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { dark = !dark }) { Text(if (dark) "Light theme" else "Dark theme") }
+                    TextButton(onClick = {
+                        dark = true
+                        pureBlack = !pureBlack
+                        preferences.edit().putBoolean("pure_black_theme", pureBlack).apply()
+                    }) { Text(if (pureBlack) "Midnight theme" else "Pure black") }
+                    TextButton(onClick = {
+                        dark = !dark
+                        if (!dark) pureBlack = false
+                    }) { Text(if (dark) "Light theme" else "Dark theme") }
                     TextButton(onClick = { showFiles = false }) { Text("Close") }
                 }
             }
@@ -844,17 +860,26 @@ private fun CodeDevApp() {
         val cursorLine = editor.text
             .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
             .count { it == '\n' } + 1
-        LaunchedEffect(fileName, language, cursorLine, discordPresenceEnabled) {
-            if (discordPresenceEnabled) {
-                delay(800)
-                val details = "Editing " + fileName.replace('\\', '/').take(120)
-                val presenceState = language.label + " • Line " + cursorLine
-                runCatching {
-                    DiscordPresenceBridge.updatePresence(details, presenceState.take(128))
-                    discordStatus = "Live · " + presenceState
-                }.onFailure {
-                    discordStatus = "Presence update failed: " + (it.localizedMessage ?: "unknown error")
-                }
+        LaunchedEffect(fileName, language) {
+            delay(350)
+            val assetKey = when (language) {
+                CodeLanguage.HTML -> "html"
+                CodeLanguage.CSS -> "css"
+                CodeLanguage.JAVASCRIPT -> "javascript"
+                else -> "codedev"
+            }
+            val hasLanguageArtwork = assetKey != "codedev"
+            val details = "Editing " + fileName.take(120)
+            val presenceState = if (hasLanguageArtwork) "Writing " + language.label else "Code workspace"
+            runCatching {
+                DiscordPresenceBridge.updatePresence(
+                    details, presenceState.take(128), assetKey,
+                    if (hasLanguageArtwork) language.label else "CodeDev",
+                    if (hasLanguageArtwork) "codedev" else ""
+                )
+                discordStatus = "Automatic · " + presenceState
+            }.onFailure {
+                discordStatus = "Presence unavailable: " + (it.localizedMessage ?: "unknown error")
             }
         }
         LaunchedEffect(showDiscord) {
@@ -873,7 +898,7 @@ private fun CodeDevApp() {
             text = {
                 Column {
                     Text(
-                        "Share that you are coding in CodeDev. Discord must be installed and signed in on this device. This uses the official Social SDK RPC path and does not use a bot token or OAuth login.",
+                        "Rich Presence updates automatically when you open or switch files. HTML, CSS and JavaScript use their own artwork with the CodeDev icon as the small badge. Other files use the CodeDev artwork.",
                         color = subtle
                     )
                     Spacer(Modifier.height(12.dp))
@@ -881,22 +906,7 @@ private fun CodeDevApp() {
                 }
             },
             confirmButton = {
-                Row {
-                    TextButton(onClick = {
-                        discordPresenceEnabled = true
-                        discordStatus = "Updating current file and cursor position…"
-                    }) { Text("Enable") }
-                    TextButton(onClick = {
-                        discordPresenceEnabled = false
-                        runCatching {
-                            DiscordPresenceBridge.clearPresence()
-                            discordStatus = "Rich Presence stopped"
-                        }.onFailure {
-                            discordStatus = "Could not clear presence: ${it.localizedMessage ?: "unknown error"}"
-                        }
-                    }) { Text("Stop") }
-                    TextButton(onClick = { showDiscord = false }) { Text("Close") }
-                }
+                TextButton(onClick = { showDiscord = false }) { Text("Close") }
             }
         )
     }
