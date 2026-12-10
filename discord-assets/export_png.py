@@ -2,7 +2,7 @@ from pathlib import Path
 import cairosvg
 
 source = Path(__file__).resolve().parent
-output = source.parent / "build" / "discord-assets"
+output = source / "build" / "discord-assets"
 output.mkdir(parents=True, exist_ok=True)
 
 for svg in sorted(source.glob("*.svg")):
