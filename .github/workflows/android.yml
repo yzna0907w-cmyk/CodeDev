@@ -55,6 +55,19 @@ jobs:
       - name: Build debug APK for device testing
         run: gradle --no-daemon assembleDebug
 
+      - name: Export Discord artwork as PNG
+        run: |
+          python -m pip install --disable-pip-version-check CairoSVG
+          python discord-assets/export_png.py
+
+      - name: Upload Discord artwork
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodeDev-discord-art-assets
+          path: discord-assets/build/discord-assets/*.png
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
