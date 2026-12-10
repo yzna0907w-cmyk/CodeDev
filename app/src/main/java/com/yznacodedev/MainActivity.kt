@@ -252,7 +252,16 @@ private fun CodeDevApp() {
             val importedText = context.contentResolver.openInputStream(uri)?.use {
                 BufferedReader(InputStreamReader(it)).readText()
             } ?: error("Could not read this file")
-            fileName = importedName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "untitled" }
+            val requestedName = importedName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "untitled" }
+            val extension = requestedName.substringAfterLast('.', "").takeIf { requestedName.contains('.') }
+            val stem = if (extension == null) requestedName else requestedName.removeSuffix(".$extension")
+            var destinationName = requestedName
+            var suffix = 2
+            while (destinationName in projectFiles) {
+                destinationName = if (extension == null) "$stem ($suffix)" else "$stem ($suffix).$extension"
+                suffix++
+            }
+            fileName = destinationName
             language = CodeLanguage.fromName(fileName)
             editor = androidx.compose.ui.text.input.TextFieldValue(importedText)
             workspace.write(fileName, importedText)
