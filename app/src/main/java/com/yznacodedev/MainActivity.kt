@@ -192,7 +192,11 @@ private fun CodeDevApp() {
     }
 
     LaunchedEffect(editorActivityVersion, activeDestination) {
-        if (editorActivityVersion == 0 || activeDestination != "Editor") return@LaunchedEffect
+        if (activeDestination != "Editor") {
+            editorPresenceActive = false
+            return@LaunchedEffect
+        }
+        if (editorActivityVersion == 0) return@LaunchedEffect
         delay(120_000)
         editorPresenceActive = false
     }
