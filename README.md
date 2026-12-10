@@ -26,7 +26,7 @@ The preview blocks external navigation and external network resource requests. T
 
 CodeDev includes the official Discord Social SDK 1.11.24259 AAR and a C++/JNI bridge for Android Rich Presence. The registered application ID is `1580248222146756711`. The integration uses the SDK's unauthenticated Android RPC presence path: it does not request OAuth login and does not use a bot token or selfbot.
 
-Open the Discord control in CodeDev and choose **Enable** to publish the activity "Editing in CodeDev". Discord must be installed and signed in on the device. Choose **Stop** to clear the activity. The app pumps the SDK callbacks while it is running and attempts to clear the activity when the activity is destroyed.
+Open the Discord control in CodeDev and choose **Enable** to publish **Playing CodeDev**. The activity updates as you move through the editor: the details line shows the project-relative file path, and the state line shows the detected language and current cursor line (for example, `Kotlin • Line 42`). Updates are lightly debounced while typing or moving the cursor. Discord must be installed and signed in on the device. Choose **Stop** to clear the activity. The app pumps the SDK callbacks while it is running and attempts to clear the activity when the activity is destroyed.
 
 The native bridge is compiled through CMake and Android NDK using the SDK's Prefab package. CI verifies that the native library links and that the APK packages successfully. Actual presence delivery still needs to be checked on a device with the Discord Android app installed.
 
