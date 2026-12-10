@@ -120,6 +120,7 @@ private fun CodeDevApp() {
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
+    var activeDestination by remember { mutableStateOf("Editor") }
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
     var discordPresenceEnabled by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
@@ -262,19 +263,16 @@ private fun CodeDevApp() {
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         listOf("Editor", "Files", "Run", "Compilers").forEach { destination ->
-                            val selected = when (destination) {
-                                "Editor" -> true
-                                else -> false
-                            }
+                            val selected = activeDestination == destination
                             Box(
                                 Modifier.weight(1f)
                                     .background(if (selected) Accent.copy(alpha = .16f) else Raised, RoundedCornerShape(9.dp))
                                     .clickable {
                                         when (destination) {
-                                            "Editor" -> { showFiles = false; showPreview = false; showCompiler = false }
-                                            "Files" -> showFiles = true
-                                            "Run" -> showPreview = true
-                                            "Compilers" -> showCompiler = true
+                                            "Editor" -> { activeDestination = "Editor"; showFiles = false; showPreview = false; showCompiler = false }
+                                            "Files" -> { activeDestination = "Files"; showFiles = true }
+                                            "Run" -> { activeDestination = "Run"; showPreview = true }
+                                            "Compilers" -> { activeDestination = "Compilers"; showCompiler = true }
                                         }
                                     }
                                     .padding(vertical = 10.dp),
