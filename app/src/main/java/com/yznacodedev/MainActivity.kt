@@ -566,10 +566,62 @@ private fun CodeDevApp() {
                             Text("Code Runner", color = foreground, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             Text("Compile and execute project files", color = subtle, fontSize = 11.sp)
                         }
-                        Text("REMOTE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        Text("LOCAL + REMOTE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.background(Accent.copy(alpha = .12f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 6.dp))
                     }
                     Spacer(Modifier.height(14.dp))
+                    if (language == CodeLanguage.PYTHON) {
+                        Text("ON-DEVICE PYTHON", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text(
+                            "CPython 3.11 runs inside CodeDev. No compiler URL, account or internet connection is needed. Only run code you trust; it executes inside the app process.",
+                            color = subtle,
+                            fontSize = 10.sp
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = compilerStdin,
+                            onValueChange = { compilerStdin = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            label = { Text("Python input (stdin)") },
+                            placeholder = { Text("One input value per line") }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            enabled = !compilerBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                compilerScope.launch {
+                                    compilerBusy = true
+                                    compilerError = ""
+                                    compilerOutput = ""
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            LocalPythonRunner.execute(context, code, compilerStdin)
+                                        }
+                                        compilerOutput = buildString {
+                                            if (result.output.isNotBlank()) append(result.output.trimEnd())
+                                            if (result.error.isNotBlank()) {
+                                                if (isNotEmpty()) append("\\n\\n")
+                                                append(result.error.trimEnd())
+                                            }
+                                            if (isBlank()) append("Program finished with no output.")
+                                            append("\\n\\nExit code: ")
+                                            append(if (result.succeeded) "0" else "1")
+                                        }
+                                        status = if (result.succeeded) "Python finished locally" else "Python finished with errors"
+                                    } catch (error: Exception) {
+                                        compilerError = error.message ?: "Local Python execution failed"
+                                    } finally {
+                                        compilerBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (compilerBusy) "Running locally…" else "Run Python on this device") }
+                        Spacer(Modifier.height(16.dp))
+                        Divider(color = Line)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     Text("Compiler server", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = compilerEndpoint,
