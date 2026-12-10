@@ -46,6 +46,7 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeUpdatePresence(
 
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Playing);
+    activity.SetName("CodeDev");
     if (!detailsText.empty()) activity.SetDetails(detailsText);
     if (!stateText.empty()) activity.SetState(stateText);
 
