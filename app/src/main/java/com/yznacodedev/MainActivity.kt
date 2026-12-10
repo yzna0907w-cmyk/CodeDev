@@ -119,6 +119,7 @@ private fun CodeDevApp() {
     var showPreview by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
+    var showCompiler by remember { mutableStateOf(false) }
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
     var discordPresenceEnabled by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
@@ -212,7 +213,7 @@ private fun CodeDevApp() {
                             Text("CodeDev", color = foreground, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             Text("A focused space for building", color = subtle, fontSize = 11.sp)
                         }
-                        HeaderAction("Files") { showFiles = true }
+                        HeaderAction("Explorer") { showFiles = true }
                         Spacer(Modifier.width(6.dp))
                         HeaderAction("Save") {
                             runCatching { workspace.write(fileName, code) }
@@ -222,7 +223,7 @@ private fun CodeDevApp() {
                         Spacer(Modifier.width(6.dp))
                         HeaderAction("Run", true) { showPreview = true }
                         Spacer(Modifier.width(6.dp))
-                        HeaderAction("Discord") { showDiscord = true }
+                        HeaderAction("Tools") { showCompiler = true }
                     }
                     Row(
                         Modifier.fillMaxWidth().height(46.dp).border(width = 1.dp, color = Line.copy(alpha = .65f)),
@@ -253,6 +254,33 @@ private fun CodeDevApp() {
                                 updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(p + symbol.length)))
                             }.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(symbol, color = foreground, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf("Editor", "Files", "Run", "Compilers").forEach { destination ->
+                            val selected = when (destination) {
+                                "Editor" -> true
+                                else -> false
+                            }
+                            Box(
+                                Modifier.weight(1f)
+                                    .background(if (selected) Accent.copy(alpha = .16f) else Raised, RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        when (destination) {
+                                            "Editor" -> { showFiles = false; showPreview = false; showCompiler = false }
+                                            "Files" -> showFiles = true
+                                            "Run" -> showPreview = true
+                                            "Compilers" -> showCompiler = true
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(destination, color = if (selected) Accent else foreground, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -495,6 +523,32 @@ private fun CodeDevApp() {
             },
             confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } },
             dismissButton = { TextButton(onClick = { showPreview = false; saveFile.launch(fileName) }) { Text("Save") } }
+        )
+        if (showCompiler) AlertDialog(
+            onDismissRequest = { showCompiler = false },
+            containerColor = surface,
+            title = { Text("Language runtimes", color = foreground) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text("CodeDev runs web projects locally in Android WebView. Native toolchains are not bundled, so unsupported languages are clearly marked instead of pretending to compile.", color = subtle, fontSize = 12.sp)
+                    Spacer(Modifier.height(14.dp))
+                    CompilerCapabilities.all.forEach { capability ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.padding(top = 5.dp).size(8.dp).background(if (capability.available) Accent else Color(0xFFE0A36B), CircleShape))
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(capability.language, color = foreground, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(capability.engine, color = if (capability.available) Accent else subtle, fontSize = 11.sp)
+                                Text(capability.description, color = subtle, fontSize = 10.sp)
+                            }
+                        }
+                        Divider(color = Line.copy(alpha = .65f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("To run HTML, CSS or JavaScript, open the matching file and tap Run. Kotlin, C and C++ editing and highlighting work, but compilation is not available in this build.", color = subtle, fontSize = 11.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCompiler = false }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { showCompiler = false; showPreview = true }) { Text("Open web runner") } }
         )
         val cursorLine = editor.text
             .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
