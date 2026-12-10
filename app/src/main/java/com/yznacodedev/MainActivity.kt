@@ -46,6 +46,7 @@ import java.io.ByteArrayInputStream
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.zip.ZipInputStream
 
 private val Ink = Color(0xFF09080D)
 private val Panel = Color(0xFF121019)
@@ -152,6 +153,8 @@ private fun CodeDevApp() {
     var showPreview by remember { mutableStateOf(false) }
     var previewRevision by remember { mutableStateOf(0) }
     var showFiles by remember { mutableStateOf(false) }
+    var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
+    var extractingArchive by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
     var activeDestination by remember { mutableStateOf("Editor") }
@@ -271,6 +274,30 @@ private fun CodeDevApp() {
             status = "Imported $fileName"
         }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
     }
+    val extractArchive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null && !extractingArchive) {
+            compilerScope.launch {
+                extractingArchive = true
+                extractStatus = "Extracting archive…"
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { ArchiveExtractor.extract(it, workspace) }
+                            ?: error("Could not open this archive")
+                    }
+                    projectFiles.clear()
+                    projectFiles.addAll(workspace.listFiles())
+                    extractStatus = "Extracted ${result.files.size} files · ${result.bytesWritten / 1024} KB"
+                    status = "Archive extracted successfully"
+                } catch (error: Exception) {
+                    extractStatus = "Extraction failed: ${error.message ?: "unknown error"}"
+                    status = "Archive extraction failed"
+                } finally {
+                    extractingArchive = false
+                }
+            }
+        }
+    }
+
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
         if (uri != null) runCatching {
             context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(code) }
@@ -296,90 +323,95 @@ private fun CodeDevApp() {
             topBar = {
                 Column(Modifier.background(surface)) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(38.dp).background(Accent.copy(alpha = .14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                             Text("</>", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
                         }
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text("CodeDev", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Workspace  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
+                            val sectionTitle = when (activeDestination) {
+                                "Files" -> "Project files"
+                                "Extract" -> "Extract archive"
+                                else -> "Code editor"
+                            }
+                            Text("CodeDev", color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(sectionTitle, color = subtle, fontSize = 10.sp, maxLines = 1)
                         }
-                        HeaderAction("Files") { activeDestination = "Files"; showFiles = true }
-                        Spacer(Modifier.width(7.dp))
-                        HeaderAction("Run", true) { activeDestination = "Run"; showPreview = true; previewRevision++ }
+                        when (activeDestination) {
+                            "Editor" -> {
+                                HeaderAction("Run", true) { showPreview = true; previewRevision++ }
+                                Spacer(Modifier.width(6.dp))
+                                HeaderAction("Build") { showCompiler = true }
+                                Spacer(Modifier.width(6.dp))
+                                HeaderAction("⋯") { showDiscord = true }
+                            }
+                            "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/*")) }
+                            "Extract" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+                        }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.weight(1f).background(Raised, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(7.dp).background(Accent, CircleShape))
-                                Text(fileName, Modifier.padding(start = 8.dp).weight(1f), color = foreground, fontSize = 12.sp, maxLines = 1)
-                                Text(language.label, color = Blue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    if (activeDestination == "Editor") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.weight(1f).background(Raised, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(7.dp).background(Accent, CircleShape))
+                                    Text(fileName, Modifier.padding(start = 8.dp).weight(1f), color = foreground, fontSize = 12.sp, maxLines = 1)
+                                    Text(language.label, color = Blue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            HeaderAction("Save") {
+                                runCatching { workspace.write(fileName, code) }
+                                    .onSuccess { status = "Saved $fileName" }
+                                    .onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
-                        HeaderAction("Save") {
-                            runCatching { workspace.write(fileName, code) }
-                                .onSuccess { status = "Saved $fileName" }
-                                .onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        HeaderAction("⋯") { showDiscord = true }
                     }
                 }
             },
             bottomBar = {
                 Column(Modifier.background(surface)) {
                     Divider(color = Line)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(6.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
-                        Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 10.sp, maxLines = 1)
-                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 10.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("Undo", Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable { undo() }.padding(horizontal = 12.dp, vertical = 9.dp), color = foreground, fontSize = 11.sp)
-                        Text("Redo", Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable { redo() }.padding(horizontal = 12.dp, vertical = 9.dp), color = foreground, fontSize = 11.sp)
-                        listOf("<", ">", "/", "{", "}", "(", ")", ";", "=", "\"").forEach { symbol ->
-                            Box(Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
-                                val p = editor.selection.start.coerceIn(0, code.length)
-                                val next = code.substring(0, p) + symbol + code.substring(p)
-                                updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(p + symbol.length)))
-                            }.padding(horizontal = 13.dp, vertical = 9.dp)) {
-                                Text(symbol, color = Blue, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
-                            }
+                    if (activeDestination == "Editor") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(6.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
+                            Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 10.sp, maxLines = 1)
+                            Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 10.sp)
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf("Editor", "Files", "Run", "Compilers").forEach { destination ->
+                        listOf("Editor", "Files", "Extract").forEach { destination ->
                             val selected = activeDestination == destination
-                            Box(
+                            Column(
                                 Modifier.weight(1f)
-                                    .background(if (selected) Accent.copy(alpha = .16f) else Raised, RoundedCornerShape(10.dp))
+                                    .background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
                                     .clickable {
-                                        when (destination) {
-                                            "Editor" -> { activeDestination = "Editor"; showFiles = false; showPreview = false; showCompiler = false }
-                                            "Files" -> { activeDestination = "Files"; showFiles = true }
-                                            "Run" -> { activeDestination = "Run"; showPreview = true; previewRevision++ }
-                                            "Compilers" -> { activeDestination = "Compilers"; showCompiler = true }
-                                        }
+                                        activeDestination = destination
+                                        showFiles = false
+                                        showPreview = false
+                                        showCompiler = false
+                                        if (destination == "Editor") markEditorActive()
                                     }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
+                                    .padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(destination, color = if (selected) Accent else foreground, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    when (destination) { "Editor" -> "</>"; "Files" -> "▤"; else -> "ZIP" },
+                                    color = if (selected) Accent else subtle,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(destination, color = if (selected) Accent else foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -389,6 +421,7 @@ private fun CodeDevApp() {
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 val compact = maxWidth < 420.dp
                 val wide = maxWidth >= 720.dp
+                if (activeDestination == "Editor") {
                 Column(Modifier.widthIn(max = 1100.dp).fillMaxSize().align(Alignment.TopCenter)) {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp),
@@ -483,6 +516,75 @@ private fun CodeDevApp() {
                                 }.padding(horizontal = 11.dp, vertical = 8.dp), color = Blue, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
+                    }
+                }
+                } else if (activeDestination == "Files") {
+                    Column(
+                        Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)
+                            .verticalScroll(rememberScrollState()).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("Your project", color = foreground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Only your project files live here. Open one to edit it, or import a file from your device.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            HeaderAction("Import file", true) { openFile.launch(arrayOf("text/*", "application/*")) }
+                            HeaderAction("New file") { newFilePath = ""; showNewFile = true }
+                        }
+                        Text("${projectFiles.size} FILES", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        projectFiles.forEach { path ->
+                            Row(
+                                Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp))
+                                    .border(1.dp, Line, RoundedCornerShape(13.dp))
+                                    .clickable {
+                                        runCatching {
+                                            workspace.write(fileName, code)
+                                            editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
+                                            fileName = path
+                                            language = CodeLanguage.fromName(path)
+                                            undoHistory = emptyList()
+                                            redoHistory = emptyList()
+                                            activeDestination = "Editor"
+                                            markEditorActive()
+                                            status = "Opened $path"
+                                        }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
+                                    }.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(if (path.contains('/')) "▱" else "▤", color = Accent, fontSize = 17.sp)
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(path.substringAfterLast('/'), color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(path, color = subtle, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Text(if (path == fileName) "OPEN" else "OPEN →", color = if (path == fileName) Accent else subtle, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (projectFiles.isEmpty()) Text("No files yet. Import or create your first file.", color = subtle, fontSize = 12.sp)
+                    }
+                } else if (activeDestination == "Extract") {
+                    Column(
+                        Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)
+                            .verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text("Unpack a ZIP", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Choose an archive and CodeDev will extract its folders and files directly into your current project.", color = subtle, fontSize = 13.sp, lineHeight = 20.sp)
+                        Box(
+                            Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp))
+                                .border(1.dp, Line, RoundedCornerShape(18.dp)).padding(20.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("ZIP ARCHIVE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text("Keep your project organized. Extracted files appear in the Files section.", color = foreground, fontSize = 13.sp, lineHeight = 19.sp)
+                                Button(
+                                    onClick = { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                                    enabled = !extractingArchive,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF210D1A))
+                                ) { Text(if (extractingArchive) "Extracting…" else "Select ZIP archive") }
+                            }
+                        }
+                        Text(extractStatus, color = if (extractStatus.startsWith("Extraction failed")) Color(0xFFFF8A80) else subtle, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("Safety limits: up to 1,500 entries and 100 MB extracted data. Paths are restricted to the project folder.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
                     }
                 }
             }
