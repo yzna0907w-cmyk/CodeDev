@@ -35,4 +35,23 @@ class CompilerServiceTest {
             CompilerService.normalizeApiRoot("http://compiler.example")
         }
     }
+
+    @Test
+    fun rejectsLookalikeLocalhostHosts() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CompilerService.normalizeApiRoot("http://localhost.evil.example")
+        }
+    }
+
+    @Test
+    fun acceptsPrivateLanHttpEndpoint() {
+        assertEquals("http://192.168.1.20:8080/api/v2", CompilerService.normalizeApiRoot("http://192.168.1.20:8080"))
+    }
+
+    @Test
+    fun rejectsCompilerUrlsWithCredentials() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CompilerService.normalizeApiRoot("https://user:pass@compiler.example")
+        }
+    }
 }
