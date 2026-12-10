@@ -157,6 +157,7 @@ private fun CodeDevApp() {
     var undoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     val code = editor.text
+    val editorScroll = rememberScrollState()
 
     fun updateEditor(next: androidx.compose.ui.text.input.TextFieldValue) {
         if (next.text != editor.text) {
@@ -251,7 +252,7 @@ private fun CodeDevApp() {
                         Spacer(Modifier.width(6.dp))
                         HeaderAction("Run", true) { showPreview = true }
                         Spacer(Modifier.width(6.dp))
-                        HeaderAction("Tools") { showCompiler = true }
+                        HeaderAction("Discord") { showDiscord = true }
                     }
                     Row(
                         Modifier.fillMaxWidth().height(46.dp).border(width = 1.dp, color = Line.copy(alpha = .65f)),
@@ -354,7 +355,7 @@ private fun CodeDevApp() {
                     Text("Auto suggestions", color = Accent, fontSize = 10.sp)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
-                    Column(Modifier.width(34.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 12.dp), horizontalAlignment = Alignment.End) {
+                    Column(Modifier.width(34.dp).fillMaxHeight().verticalScroll(editorScroll).padding(top = 12.dp), horizontalAlignment = Alignment.End) {
                         repeat(maxOf(1, code.count { it == '\n' } + 1)) { index ->
                             Text((index + 1).toString(), color = subtle.copy(alpha = .65f), fontSize = 12.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace)
                         }
@@ -363,7 +364,7 @@ private fun CodeDevApp() {
                         BasicTextField(
                             value = editor,
                             onValueChange = { updateEditor(it); status = "Unsaved changes" },
-                            modifier = Modifier.fillMaxSize().padding(14.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxSize().padding(14.dp).verticalScroll(editorScroll),
                             textStyle = TextStyle(color = foreground, fontSize = 13.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace),
                             visualTransformation = CodeSyntaxHighlighting(language.label, dark),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
