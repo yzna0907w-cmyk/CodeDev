@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish/update the v1.0.0 release after all checks pass"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -53,7 +59,7 @@ jobs:
         run: gradle --no-daemon assembleRelease
 
       - name: Publish the single v1.0.0 release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0

@@ -4,6 +4,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,7 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 
 private val Ink = Color(0xFF0B0E12)
@@ -71,14 +78,18 @@ private enum class CodeLanguage(val label: String, val extension: String) {
 @Composable
 private fun CodeDevApp() {
     val context = LocalContext.current
+    val workspace = remember(context) {
+        WorkspaceStore(File(context.filesDir, "workspace")).apply { createStarterProject() }
+    }
+    val projectFiles = remember(workspace) {
+        mutableStateListOf<String>().apply { addAll(workspace.listFiles()) }
+    }
+    var showNewFile by remember { mutableStateOf(false) }
+    var newFilePath by remember { mutableStateOf("new-file.txt") }
     var fileName by remember { mutableStateOf("index.html") }
     var language by remember { mutableStateOf(CodeLanguage.HTML) }
     var editor by remember {
-        mutableStateOf(
-            androidx.compose.ui.text.input.TextFieldValue(
-                "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My page</title>\n  <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n  <main>\n    <h1>Hello, world!</h1>\n    <p>Your next idea starts here.</p>\n  </main>\n</body>\n</html>\n"
-            )
-        )
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(workspace.read("index.html")))
     }
     var status by remember { mutableStateOf("All changes saved locally") }
     var showPreview by remember { mutableStateOf(false) }
@@ -86,23 +97,38 @@ private fun CodeDevApp() {
     var showDiscord by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(true) }
     val code = editor.text
+
+    LaunchedEffect(fileName, code) {
+        delay(450)
+        runCatching {
+            withContext(Dispatchers.IO) { workspace.write(fileName, code) }
+        }.onSuccess {
+            if (status == "Unsaved changes") status = "Saved in project"
+        }.onFailure {
+            status = "Project save failed: ${it.localizedMessage ?: "unknown error"}"
+        }
+    }
     val suggestions = remember(code, editor.selection, language) { completionSuggestions(code, editor.selection.start, language) }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
             context.contentResolver.openInputStream(uri)?.use { editor = androidx.compose.ui.text.input.TextFieldValue(BufferedReader(InputStreamReader(it)).readText()) }
                 ?: error("Could not read this file")
-            fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "untitled"
+            fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "untitled"
             language = CodeLanguage.fromName(fileName)
-            status = "Opened $fileName"
+            workspace.write(fileName, editor.text)
+            if (fileName !in projectFiles) projectFiles.add(fileName)
+            status = "Imported $fileName"
         }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
         if (uri != null) runCatching {
             context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(code) }
                 ?: error("Could not save this file")
-            fileName = uri.lastPathSegment?.substringAfterLast('/') ?: fileName
+            fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: fileName
             language = CodeLanguage.fromName(fileName)
+            workspace.write(fileName, code)
+            if (fileName !in projectFiles) projectFiles.add(fileName)
             status = "Saved $fileName"
         }.onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
     }
@@ -129,7 +155,11 @@ private fun CodeDevApp() {
                         }
                         HeaderAction("Files") { showFiles = true }
                         Spacer(Modifier.width(6.dp))
-                        HeaderAction("Save") { saveFile.launch(fileName) }
+                        HeaderAction("Save") {
+                            runCatching { workspace.write(fileName, code) }
+                                .onSuccess { status = "Saved $fileName in project" }
+                                .onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
+                        }
                         Spacer(Modifier.width(6.dp))
                         HeaderAction("Run", true) { showPreview = true }
                         Spacer(Modifier.width(6.dp))
@@ -141,15 +171,7 @@ private fun CodeDevApp() {
                     ) {
                         Box(Modifier.padding(start = 16.dp).size(7.dp).background(Accent, CircleShape))
                         Text(fileName, Modifier.weight(1f).padding(start = 9.dp), color = foreground, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(language.label, Modifier.padding(horizontal = 12.dp).background(Raised, RoundedCornerShape(7.dp)).clickable {
-                            language = when (language) {
-                                CodeLanguage.HTML -> CodeLanguage.CSS
-                                CodeLanguage.CSS -> CodeLanguage.JAVASCRIPT
-                                CodeLanguage.JAVASCRIPT -> CodeLanguage.HTML
-                                else -> CodeLanguage.HTML
-                            }
-                            fileName = "index.${language.extension}"
-                        }.padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, fontSize = 11.sp)
+                        Text(language.label, Modifier.padding(horizontal = 12.dp).background(Raised, RoundedCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, fontSize = 11.sp)
                     }
                 }
             },
@@ -177,7 +199,42 @@ private fun CodeDevApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    projectFiles.forEach { path ->
+                        val selected = path == fileName
+                        Text(
+                            path.substringAfterLast('/'),
+                            Modifier.background(if (selected) Raised else surface, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    runCatching {
+                                        editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
+                                        fileName = path
+                                        language = CodeLanguage.fromName(path)
+                                        status = "Opened $path"
+                                    }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
+                                }
+                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                            color = if (selected) Accent else subtle,
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        "+",
+                        Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
+                            newFilePath = ""
+                            showNewFile = true
+                        }.padding(horizontal = 13.dp, vertical = 7.dp),
+                        color = Accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.weight(1f))
                     Text("Auto suggestions", color = Accent, fontSize = 10.sp)
@@ -194,6 +251,7 @@ private fun CodeDevApp() {
                             onValueChange = { editor = it; status = "Unsaved changes" },
                             modifier = Modifier.fillMaxSize().padding(14.dp).verticalScroll(rememberScrollState()),
                             textStyle = TextStyle(color = foreground, fontSize = 13.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace),
+                            visualTransformation = CodeSyntaxHighlighting(language.label, dark),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
                         )
                         if (code.isEmpty()) Text("Start typing…", Modifier.padding(14.dp), color = subtle, fontSize = 13.sp)
@@ -225,9 +283,67 @@ private fun CodeDevApp() {
             onDismissRequest = { showFiles = false },
             containerColor = surface,
             title = { Text("Open a file", color = foreground) },
-            text = { Text("Choose an existing source file from your device. HTML, CSS, JavaScript, Kotlin, C and C++ files are recognized.", color = subtle) },
-            confirmButton = { TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/*")) }) { Text("Browse files") } },
-            dismissButton = { TextButton(onClick = { showFiles = false }) { Text("Cancel") } }
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text("PROJECT FILES", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    projectFiles.forEach { path ->
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
+                                    fileName = path
+                                    language = CodeLanguage.fromName(path)
+                                    status = "Opened $path"
+                                    showFiles = false
+                                }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(path, color = if (path == fileName) Accent else foreground) }
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { showFiles = false; showNewFile = true; newFilePath = "" }) { Text("New file") }
+                    TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/*")) }) { Text("Import") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showFiles = false }) { Text("Close") } }
+        )
+        if (showNewFile) AlertDialog(
+            onDismissRequest = { showNewFile = false },
+            containerColor = surface,
+            title = { Text("Create project file", color = foreground) },
+            text = {
+                Column {
+                    Text("Use a project-relative path, for example src/main.js.", color = subtle, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = newFilePath,
+                        onValueChange = { newFilePath = it },
+                        singleLine = true,
+                        label = { Text("File path") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val path = newFilePath.trim().replace('\\', '/')
+                    runCatching {
+                        require(path.isNotBlank()) { "Enter a file name" }
+                        require(path !in projectFiles) { "That file already exists" }
+                        workspace.write(path, "")
+                        projectFiles.addAll(workspace.listFiles().filterNot { it in projectFiles })
+                        fileName = path
+                        language = CodeLanguage.fromName(path)
+                        editor = androidx.compose.ui.text.input.TextFieldValue("")
+                        status = "Created $path"
+                        showNewFile = false
+                    }.onFailure { status = "Create failed: ${it.localizedMessage ?: "invalid path"}" }
+                }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showNewFile = false }) { Text("Cancel") } }
         )
         if (showPreview) AlertDialog(
             onDismissRequest = { showPreview = false },
@@ -241,23 +357,26 @@ private fun CodeDevApp() {
                         modifier = Modifier.fillMaxWidth().height(390.dp).background(Color.White, RoundedCornerShape(10.dp)),
                         factory = { ctx ->
                             WebView(ctx).apply {
-                                webViewClient = WebViewClient()
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+                                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                                        val uri = request?.url ?: return null
+                                        if (uri.host == "codedev.local" || uri.scheme == "data" || uri.scheme == "about") return null
+                                        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                                    }
+                                }
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
                                 setBackgroundColor(android.graphics.Color.WHITE)
                             }
                         },
                         update = { web ->
-                            val html = when (language) {
-                                CodeLanguage.CSS -> "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>${code}</style></head><body><main><h1>CSS preview</h1><p>Edit your stylesheet and run it again.</p><button>Example button</button></main></body></html>"
-                                CodeLanguage.HTML -> code
-                                CodeLanguage.JAVASCRIPT -> {
-                                    val encoded = java.util.Base64.getEncoder().encodeToString(code.toByteArray(Charsets.UTF_8))
-                                    "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body style='font:14px monospace;padding:16px'><h3>JavaScript output</h3><pre id='output' style='white-space:pre-wrap'></pre><script>(function(){const out=document.getElementById('output');const write=(...v)=>out.textContent+=v.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ')+'\\n';console.log=write;console.warn=write;console.error=write;try{new Function(atob('$encoded'))();if(!out.textContent)write('Finished without console output.')}catch(e){write(e.stack||e)}})();</script></body></html>"
-                                }
-                                else -> "<html><body style='font-family:sans-serif;padding:24px'><h3>Preview is for HTML, CSS and JavaScript</h3><p>Choose an HTML or CSS file to see it here.</p></body></html>"
-                            }
-                            web.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null)
+                            val project = workspace.readAll().toMutableMap()
+                            project[fileName] = code
+                            val html = WebPreviewBuilder.build(fileName, project)
+                            web.loadDataWithBaseURL("https://codedev.local/", html, "text/html", "UTF-8", null)
                         }
                     )
                 }
