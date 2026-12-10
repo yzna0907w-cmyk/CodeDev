@@ -1,0 +1,37 @@
+import contextlib
+import io
+import json
+import traceback
+
+
+def run_code(source, stdin_text=""):
+    output = io.StringIO()
+    input_lines = iter(stdin_text.splitlines())
+
+    def read_input(prompt=""):
+        if prompt:
+            print(prompt, end="", file=output)
+        return next(input_lines, "")
+
+    namespace = {
+        "__name__": "__main__",
+        "__file__": "main.py",
+        "input": read_input,
+    }
+
+    try:
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            exec(compile(source, "main.py", "exec"), namespace, namespace)
+        result = {
+            "ok": True,
+            "output": output.getvalue(),
+            "error": "",
+        }
+    except BaseException:
+        result = {
+            "ok": False,
+            "output": output.getvalue(),
+            "error": traceback.format_exc(),
+        }
+
+    return json.dumps(result, ensure_ascii=False)
