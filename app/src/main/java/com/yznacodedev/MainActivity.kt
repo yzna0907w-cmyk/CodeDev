@@ -505,10 +505,7 @@ private fun CodeDevApp() {
         )
         if (showPreview) androidx.compose.ui.window.Dialog(
             onDismissRequest = { showPreview = false },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize().padding(8.dp),
@@ -538,6 +535,7 @@ private fun CodeDevApp() {
                         TextButton(onClick = { showPreview = false }) { Text("Close") }
                     }
                     Spacer(Modifier.height(8.dp))
+                    val currentPreviewRevision = previewRevision
                     AndroidView(
                         modifier = Modifier.weight(1f).fillMaxWidth()
                             .background(Color.White, RoundedCornerShape(10.dp)),
@@ -560,7 +558,7 @@ private fun CodeDevApp() {
                         },
                         update = { web ->
                             // Reading this value makes Refresh rebuild and reload the preview.
-                            val refreshVersion = previewRevision
+                            val refreshVersion = currentPreviewRevision
                             val project = workspace.readAll().toMutableMap()
                             project[fileName] = code
                             val html = WebPreviewBuilder.buildProjectPreview(fileName, project)
