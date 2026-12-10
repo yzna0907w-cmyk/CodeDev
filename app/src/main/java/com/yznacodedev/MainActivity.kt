@@ -427,6 +427,7 @@ private fun CodeDevApp() {
                         HeaderAction("Undo") { undo() }
                         HeaderAction("Redo") { redo() }
                         HeaderAction("Build") { showCompiler = true }
+                        HeaderAction("Find") { showFindReplace = true }
                         Spacer(Modifier.weight(1f))
                         Text("CODE", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     }
@@ -959,11 +960,23 @@ private fun CodeDevApp() {
             text = {
                 Column {
                     Text(
-                        "Rich Presence follows active editing. Each supported language has its own large image with the CodeDev icon as the small badge. After two minutes without editor activity, only the CodeDev image is shown.",
+                        "Rich Presence follows active editing. The language artwork is large and the CodeDev icon is the small badge. When idle, Discord uses the application's own icon.",
                         color = subtle
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(discordStatus, color = Accent, fontSize = 12.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            dark = !dark
+                            if (!dark) pureBlack = false
+                        }) { Text(if (dark) "Light theme" else "Dark theme") }
+                        TextButton(onClick = {
+                            pureBlack = !pureBlack
+                            dark = true
+                            preferences.edit().putBoolean("pure_black_theme", pureBlack).apply()
+                        }) { Text(if (pureBlack) "Standard dark" else "Pure black") }
+                    }
                 }
             },
             confirmButton = {
