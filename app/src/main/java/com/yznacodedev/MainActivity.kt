@@ -342,8 +342,6 @@ private fun CodeDevApp() {
                             "Editor" -> {
                                 HeaderAction("Run", true) { showPreview = true; previewRevision++ }
                                 Spacer(Modifier.width(6.dp))
-                                HeaderAction("Build") { showCompiler = true }
-                                Spacer(Modifier.width(6.dp))
                                 HeaderAction("⋯") { showDiscord = true }
                             }
                             "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/*")) }
@@ -430,6 +428,7 @@ private fun CodeDevApp() {
                     ) {
                         HeaderAction("Undo") { undo() }
                         HeaderAction("Redo") { redo() }
+                        HeaderAction("Build") { showCompiler = true }
                         Spacer(Modifier.weight(1f))
                         Text("CODE", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     }
