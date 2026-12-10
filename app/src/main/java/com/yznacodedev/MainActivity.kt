@@ -85,16 +85,31 @@ class MainActivity : ComponentActivity() {
 
 private enum class CodeLanguage(val label: String, val extension: String) {
     HTML("HTML", "html"), CSS("CSS", "css"), JAVASCRIPT("JavaScript", "js"),
-    KOTLIN("Kotlin", "kt"), CPP("C++", "cpp"), C("C", "c"), TEXT("Text", "txt");
+    TYPESCRIPT("TypeScript", "ts"), PYTHON("Python", "py"), JAVA("Java", "java"),
+    KOTLIN("Kotlin", "kt"), RUST("Rust", "rs"), GO("Go", "go"),
+    CPP("C++", "cpp"), C("C", "c"), JSON("JSON", "json"), SQL("SQL", "sql"),
+    SHELL("Shell", "sh"), RUBY("Ruby", "rb"), PHP("PHP", "php"), SWIFT("Swift", "swift"),
+    TEXT("Text", "txt");
 
     companion object {
         fun fromName(name: String): CodeLanguage = when (name.substringAfterLast('.', "").lowercase()) {
             "html", "htm" -> HTML
             "css" -> CSS
-            "js", "mjs" -> JAVASCRIPT
+            "js", "mjs", "jsx" -> JAVASCRIPT
+            "ts", "tsx" -> TYPESCRIPT
+            "py", "pyw" -> PYTHON
+            "java" -> JAVA
             "kt", "kts" -> KOTLIN
+            "rs" -> RUST
+            "go" -> GO
             "c", "h" -> C
-            "cc", "cpp", "cxx", "hpp" -> CPP
+            "cc", "cpp", "cxx", "hpp", "hxx" -> CPP
+            "json" -> JSON
+            "sql" -> SQL
+            "sh", "bash" -> SHELL
+            "rb" -> RUBY
+            "php" -> PHP
+            "swift" -> SWIFT
             else -> TEXT
         }
     }
@@ -590,9 +605,20 @@ private fun CodeDevApp() {
                                             CodeLanguage.HTML -> "html"
                                             CodeLanguage.CSS -> "css"
                                             CodeLanguage.JAVASCRIPT -> "javascript"
+                                            CodeLanguage.TYPESCRIPT -> "typescript"
+                                            CodeLanguage.PYTHON -> "python"
+                                            CodeLanguage.JAVA -> "java"
                                             CodeLanguage.KOTLIN -> "kotlin"
+                                            CodeLanguage.RUST -> "rust"
+                                            CodeLanguage.GO -> "go"
                                             CodeLanguage.C -> "c"
                                             CodeLanguage.CPP -> "cpp"
+                                            CodeLanguage.JSON -> "json"
+                                            CodeLanguage.SQL -> "sql"
+                                            CodeLanguage.SHELL -> "bash"
+                                            CodeLanguage.RUBY -> "ruby"
+                                            CodeLanguage.PHP -> "php"
+                                            CodeLanguage.SWIFT -> "swift"
                                             CodeLanguage.TEXT -> ""
                                         }
                                         selectedCompilerRuntime = loaded.firstOrNull {
