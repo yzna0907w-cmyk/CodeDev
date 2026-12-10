@@ -28,7 +28,7 @@ object ArchiveExtractor {
                 entries++
                 require(entries <= MAX_ENTRIES) { "Archive contains too many entries" }
 
-                val rawPath = entry.name.replace('\\\\', '/')
+                val rawPath = entry.name.replace('\\', '/')
                 if (entry.isDirectory || rawPath.endsWith("/")) {
                     directories++
                     zip.closeEntry()
