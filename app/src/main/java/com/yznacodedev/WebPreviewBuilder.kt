@@ -2,6 +2,58 @@ package com.yznacodedev
 
 /** Builds a self-contained WebView preview from the current project files. */
 object WebPreviewBuilder {
+    /**
+     * Preview the selected web file in the real project page when an HTML entry exists.
+     * Selecting a CSS or JS file applies that in-memory editor content to the page,
+     * even when the file is not linked from the HTML yet.
+     */
+    fun buildProjectPreview(selectedPath: String, files: Map<String, String>): String {
+        val selected = normalize(selectedPath)
+        val extension = selected.substringAfterLast('.', "").lowercase()
+        val htmlEntry = if (extension in setOf("html", "htm")) {
+            selected
+        } else {
+            files.keys
+                .filter { it.substringAfterLast('.', "").lowercase() in setOf("html", "htm") }
+                .sortedWith(compareBy<String> { if (it.equals("index.html", true)) 0 else 1 }.thenBy { it })
+                .firstOrNull()
+        } ?: return build(selectedPath, files)
+
+        val source = files[htmlEntry].orEmpty()
+        var html = bundleHtml(htmlEntry, source, files)
+        if (selected != htmlEntry) {
+            when (extension) {
+                "css" -> {
+                    val alreadyLinked = Regex("""(?is)<link\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>""")
+                        .findAll(source)
+                        .any { resolveReference(htmlEntry, it.groupValues[1]) == selected }
+                    if (!alreadyLinked) {
+                        val style = "<style>\\n" + escapeStyle(files[selected].orEmpty()) + "\\n</style>"
+                        html = injectBefore(html, Regex("(?i)</head>"), style)
+                    }
+                }
+                "js", "mjs" -> {
+                    val alreadyLinked = Regex("""(?is)<script\\b([^>]*)\\bsrc\\s*=\\s*["']([^"']+)["'][^>]*>\\s*</script>""")
+                        .findAll(source)
+                        .any { resolveReference(htmlEntry, it.groupValues[2]) == selected }
+                    if (!alreadyLinked) {
+                        val type = if (extension == "mjs") """ type="module"""" else ""
+                        val script = "<script$type>\\n" + escapeScript(files[selected].orEmpty()) + "\\n</script>"
+                        html = injectBefore(html, Regex("(?i)</body>"), script)
+                    }
+                }
+            }
+        }
+        return addConsole(html)
+    }
+
+    private fun injectBefore(html: String, closingTag: Regex, content: String): String =
+        if (closingTag.containsMatchIn(html)) {
+            closingTag.replaceFirst(html, content + closingTag.find(html)!!.value)
+        } else {
+            html + content
+        }
+
     fun build(entryPath: String, files: Map<String, String>): String {
         val entry = normalize(entryPath)
         val source = files[entry].orEmpty()
