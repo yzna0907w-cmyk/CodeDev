@@ -120,6 +120,7 @@ private fun CodeDevApp() {
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
+    var discordPresenceEnabled by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
@@ -495,12 +496,28 @@ private fun CodeDevApp() {
             confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } },
             dismissButton = { TextButton(onClick = { showPreview = false; saveFile.launch(fileName) }) { Text("Save") } }
         )
+        val cursorLine = editor.text
+            .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
+            .count { it == '\n' } + 1
+        LaunchedEffect(fileName, language, cursorLine, discordPresenceEnabled) {
+            if (discordPresenceEnabled) {
+                delay(800)
+                val details = "Editing " + fileName.replace('\\', '/').take(120)
+                val presenceState = language.label + " • Line " + cursorLine
+                runCatching {
+                    DiscordPresenceBridge.updatePresence(details, presenceState.take(128))
+                    discordStatus = "Live · " + presenceState
+                }.onFailure {
+                    discordStatus = "Presence update failed: " + (it.localizedMessage ?: "unknown error")
+                }
+            }
+        }
         LaunchedEffect(showDiscord) {
             if (showDiscord) {
                 while (true) {
                     discordStatus = runCatching { DiscordPresenceBridge.status() }
                         .getOrElse { it.localizedMessage ?: "Discord status unavailable" }
-                    delay(500)
+                    delay(700)
                 }
             }
         }
@@ -521,17 +538,14 @@ private fun CodeDevApp() {
             confirmButton = {
                 Row {
                     TextButton(onClick = {
-                        runCatching {
-                            DiscordPresenceBridge.updatePresence("Editing in CodeDev", "Writing code")
-                            discordStatus = "Rich Presence update requested"
-                        }.onFailure {
-                            discordStatus = "Could not update presence: ${it.localizedMessage ?: "unknown error"}"
-                        }
+                        discordPresenceEnabled = true
+                        discordStatus = "Updating current file and cursor position…"
                     }) { Text("Enable") }
                     TextButton(onClick = {
+                        discordPresenceEnabled = false
                         runCatching {
                             DiscordPresenceBridge.clearPresence()
-                            discordStatus = "Rich Presence cleared"
+                            discordStatus = "Rich Presence stopped"
                         }.onFailure {
                             discordStatus = "Could not clear presence: ${it.localizedMessage ?: "unknown error"}"
                         }
