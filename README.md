@@ -12,8 +12,8 @@ CodeDev is a native Android code editor built with Kotlin and Jetpack Compose.
 - Toggle between dark and light editor themes.
 - Recognises HTML, CSS, JavaScript, TypeScript, Python, Java, Kotlin, Rust, Go, C, C++, JSON, SQL, Shell, Ruby, PHP and Swift source extensions.
 - Lightweight syntax highlighting, line numbers and manual contextual completions.
-- A compact bottom navigation bar provides direct access to Editor, Files, Run and Compilers.
-- A runtime capability panel distinguishes actual local execution from language editing support.
+- A compact bottom navigation bar provides direct access to Editor, Files, Run and Code Runner.
+- A Code Runner screen discovers the language runtimes available from the configured compiler server.
 - Suggestions are inserted only when tapped; CodeDev does not silently rewrite source.
 
 ## Running web projects
