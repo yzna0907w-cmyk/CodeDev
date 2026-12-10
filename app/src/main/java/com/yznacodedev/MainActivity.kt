@@ -344,7 +344,7 @@ private fun CodeDevApp() {
                                 Spacer(Modifier.width(6.dp))
                                 HeaderAction("⋯") { showDiscord = true }
                             }
-                            "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/*")) }
+                            "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }
                             "Extract" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                         }
                     }
@@ -482,7 +482,7 @@ private fun CodeDevApp() {
                         Text("Your project", color = foreground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("Only your project files live here. Open one to edit it, or import a file from your device.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            HeaderAction("Import file", true) { openFile.launch(arrayOf("text/*", "application/*")) }
+                            HeaderAction("Import file", true) { openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }
                             HeaderAction("New file") { newFilePath = ""; showNewFile = true }
                         }
                         Text("${projectFiles.size} FILES", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -576,7 +576,7 @@ private fun CodeDevApp() {
             confirmButton = {
                 Row {
                     TextButton(onClick = { showFiles = false; showNewFile = true; newFilePath = "" }) { Text("New file") }
-                    TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/*")) }) { Text("Import") }
+                    TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }) { Text("Import") }
                     TextButton(onClick = { showFiles = false; showFindReplace = true }) { Text("Find / Replace") }
                 }
             },
