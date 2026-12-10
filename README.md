@@ -31,10 +31,10 @@ The preview blocks external navigation and external network resource requests. T
 
 CodeDev includes the official Discord Social SDK 1.11.24259 AAR and a C++/JNI bridge for Android Rich Presence. The registered application ID is `1580248222146756711`. The integration uses the SDK's unauthenticated Android RPC presence path: it does not request OAuth login and does not use a bot token or selfbot.
 
-Open the Discord control in CodeDev and choose **Enable** to publish **Playing CodeDev**. The activity updates as you move through the editor: the details line shows the project-relative file path, and the state line shows the detected language and current cursor line (for example, `Kotlin • Line 42`). Updates are lightly debounced while typing or moving the cursor. Discord must be installed and signed in on the device. Choose **Stop** to clear the activity. The app pumps the SDK callbacks while it is running and attempts to clear the activity when the activity is destroyed.
+Open the Discord control in CodeDev and choose **Enable** to publish **Playing CodeDev**. The activity follows active editing: the large image is the current language asset and the small image is the CodeDev asset. The details line shows the project-relative file path and the state line shows the language and cursor line. After two minutes without editor activity, only the CodeDev image is shown. Upload the image keys in `discord-assets/` to the Discord Developer Portal before expecting custom artwork.
 
 The native bridge is compiled through CMake and Android NDK using the SDK's Prefab package. CI verifies that the native library links and that the APK packages successfully. Actual presence delivery still needs to be checked on a device with the Discord Android app installed.
 
-## Build and release
+## Development builds
 
-GitHub Actions runs unit tests, Android lint and a release APK build. Each verified APK is uploaded as a 30-day Actions artifact. A normal push does not replace the published APK. Publishing or updating the single CodeDev v1.0.0 release requires a manual workflow run with publish_release explicitly enabled, after the checks pass.
+GitHub Actions runs unit tests, Android lint and a debug APK build for device testing. The APK is uploaded as a 30-day Actions artifact. This workflow does not publish a GitHub Release or create a public app release.
