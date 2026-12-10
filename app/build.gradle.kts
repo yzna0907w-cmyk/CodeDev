@@ -55,9 +55,11 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-python {
-    // Embedded CPython runtime for offline execution on supported Android ABIs.
-    version = "3.11"
+chaquopy {
+    defaultConfig {
+        // Embedded CPython runtime for offline execution on supported Android ABIs.
+        version = "3.11"
+    }
 }
 
 dependencies {
