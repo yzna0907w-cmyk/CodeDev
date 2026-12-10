@@ -45,6 +45,10 @@ class CodeSyntaxHighlighting(
                 paint(Regex("""&(?:[A-Za-z]+|#\d+);"""), number)
             } else {
                 paint(Regex("""(?m)//[^\n]*|(?s)/\*.*?\*/"""), comment)
+                if (language.equals("PYTHON", true) || language.equals("SHELL", true) || language.equals("RUBY", true)) {
+                    paint(Regex("""(?m)#[^\n]*"""), comment)
+                }
+                if (language.equals("SQL", true)) paint(Regex("""(?m)--[^\n]*"""), comment)
                 paint(Regex(""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""), string)
                 if (css) {
                     paint(Regex("""(?m)^[ \t]*[.#]?[A-Za-z_][\w-]*(?=\s*[,\{])"""), function)
@@ -53,9 +57,18 @@ class CodeSyntaxHighlighting(
                     paint(Regex("""!important|@(?:media|supports|keyframes|import|font-face)"""), keyword)
                 } else {
                     val words = when (language.uppercase()) {
-                        "JAVASCRIPT" -> "const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|new|this|class|extends|import|export|from|as|async|await|try|catch|finally|throw|typeof|instanceof|in|of|true|false|null|undefined"
+                        "JAVASCRIPT", "TYPESCRIPT" -> "const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|new|this|class|extends|import|export|from|as|async|await|try|catch|finally|throw|typeof|instanceof|in|of|true|false|null|undefined|interface|type|enum|implements|private|public|readonly|declare"
                         "KOTLIN" -> "fun|val|var|class|object|data|sealed|interface|enum|return|if|else|when|for|while|do|break|continue|this|super|import|package|is|as|in|true|false|null|try|catch|finally|throw|suspend|override|private|public|protected|internal"
-                        "C", "C++" -> "int|char|float|double|void|short|long|unsigned|signed|const|static|struct|class|enum|namespace|using|std|include|return|if|else|for|while|do|switch|case|break|continue|new|delete|public|private|protected|virtual|auto|true|false|nullptr"
+                        "C", "C++", "JAVA" -> "int|char|float|double|void|short|long|unsigned|signed|const|static|struct|class|enum|namespace|using|std|include|return|if|else|for|while|do|switch|case|break|continue|new|delete|public|private|protected|virtual|auto|true|false|nullptr|package|import|extends|implements|interface|final|abstract|throws|try|catch"
+                        "PYTHON" -> "def|class|return|if|elif|else|for|while|break|continue|import|from|as|with|try|except|finally|raise|pass|lambda|yield|async|await|and|or|not|in|is|True|False|None|global|nonlocal"
+                        "RUST" -> "fn|let|mut|pub|struct|enum|impl|trait|use|mod|crate|self|Self|return|if|else|match|loop|while|for|in|break|continue|async|await|move|where|type|const|static|unsafe|true|false"
+                        "GO" -> "package|import|func|var|const|type|struct|interface|map|chan|go|defer|select|return|if|else|for|range|switch|case|break|continue|fallthrough|goto|true|false|nil"
+                        "SWIFT" -> "import|func|var|let|class|struct|enum|protocol|extension|return|if|else|guard|for|while|switch|case|break|continue|defer|do|catch|throw|try|async|await|nil|true|false|self|Self"
+                        "RUBY" -> "def|class|module|end|if|elsif|else|unless|case|when|while|until|for|in|do|begin|rescue|ensure|return|yield|true|false|nil|self|require"
+                        "PHP" -> "function|class|public|private|protected|static|return|if|else|elseif|foreach|as|for|while|do|switch|case|break|continue|new|echo|print|namespace|use|try|catch|finally|throw|true|false|null"
+                        "SQL" -> "SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|ON|AS|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|DROP|INDEX|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|AND|OR|ORDER|BY|GROUP|HAVING|LIMIT|DISTINCT|COUNT|SUM|AVG"
+                        "JSON" -> "true|false|null"
+                        "SHELL" -> "if|then|else|elif|fi|for|while|do|done|case|esac|function|in|export|local|readonly|return|exit"
                         else -> "TODO|NOTE"
                     }
                     paint(Regex("""\b(?:$words)\b"""), keyword)
