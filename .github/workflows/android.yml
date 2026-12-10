@@ -58,6 +58,14 @@ jobs:
       - name: Build release APK
         run: gradle --no-daemon assembleRelease
 
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodeDev-v1.0.0-verified-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish the single v1.0.0 release
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         uses: softprops/action-gh-release@v2

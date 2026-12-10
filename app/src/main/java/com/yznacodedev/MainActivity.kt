@@ -95,8 +95,41 @@ private fun CodeDevApp() {
     var showPreview by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
+    var showFindReplace by remember { mutableStateOf(false) }
+    var findText by remember { mutableStateOf("") }
+    var replaceText by remember { mutableStateOf("") }
     var dark by remember { mutableStateOf(true) }
+    var undoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var redoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     val code = editor.text
+
+    fun updateEditor(next: androidx.compose.ui.text.input.TextFieldValue) {
+        if (next.text != editor.text) {
+            undoHistory = (undoHistory + editor.text).takeLast(100)
+            redoHistory = emptyList()
+        }
+        editor = next
+    }
+
+    fun undo() {
+        if (undoHistory.isNotEmpty()) {
+            val previous = undoHistory.last()
+            redoHistory = redoHistory + editor.text
+            undoHistory = undoHistory.dropLast(1)
+            editor = androidx.compose.ui.text.input.TextFieldValue(previous)
+            status = "Undo"
+        }
+    }
+
+    fun redo() {
+        if (redoHistory.isNotEmpty()) {
+            val next = redoHistory.last()
+            undoHistory = (undoHistory + editor.text).takeLast(100)
+            redoHistory = redoHistory.dropLast(1)
+            editor = androidx.compose.ui.text.input.TextFieldValue(next)
+            status = "Redo"
+        }
+    }
 
     LaunchedEffect(fileName, code) {
         delay(450)
@@ -185,11 +218,13 @@ private fun CodeDevApp() {
                         Text("  UTF-8", color = subtle, fontSize = 11.sp)
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Undo", Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable { undo() }.padding(horizontal = 10.dp, vertical = 8.dp), color = foreground, fontSize = 11.sp)
+                        Text("Redo", Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable { redo() }.padding(horizontal = 10.dp, vertical = 8.dp), color = foreground, fontSize = 11.sp)
                         listOf("<", ">", "/", "{", "}", "(", ")", ";", "=", "\"").forEach { symbol ->
                             Box(Modifier.background(Raised, RoundedCornerShape(7.dp)).clickable {
                                 val p = editor.selection.start.coerceIn(0, code.length)
                                 val next = code.substring(0, p) + symbol + code.substring(p)
-                                editor = androidx.compose.ui.text.input.TextFieldValue(next, TextRange(p + symbol.length))
+                                updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(p + symbol.length)))
                             }.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(symbol, color = foreground, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                             }
@@ -248,7 +283,7 @@ private fun CodeDevApp() {
                     Box(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, end = 4.dp, bottom = 8.dp).background(surface, RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp))) {
                         BasicTextField(
                             value = editor,
-                            onValueChange = { editor = it; status = "Unsaved changes" },
+                            onValueChange = { updateEditor(it); status = "Unsaved changes" },
                             modifier = Modifier.fillMaxSize().padding(14.dp).verticalScroll(rememberScrollState()),
                             textStyle = TextStyle(color = foreground, fontSize = 13.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace),
                             visualTransformation = CodeSyntaxHighlighting(language.label, dark),
@@ -271,7 +306,7 @@ private fun CodeDevApp() {
                                 val match = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty()
                                 val start = p - match.length
                                 val next = code.substring(0, start) + suggestion + code.substring(p)
-                                editor = androidx.compose.ui.text.input.TextFieldValue(next, TextRange(start + suggestion.length))
+                                updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(start + suggestion.length)))
                                 status = "Inserted suggestion"
                             }.padding(horizontal = 11.dp, vertical = 8.dp), color = Blue, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         }
@@ -307,9 +342,15 @@ private fun CodeDevApp() {
                 Row {
                     TextButton(onClick = { showFiles = false; showNewFile = true; newFilePath = "" }) { Text("New file") }
                     TextButton(onClick = { showFiles = false; openFile.launch(arrayOf("text/*", "application/*")) }) { Text("Import") }
+                    TextButton(onClick = { showFiles = false; showFindReplace = true }) { Text("Find / Replace") }
                 }
             },
-            dismissButton = { TextButton(onClick = { showFiles = false }) { Text("Close") } }
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { dark = !dark }) { Text(if (dark) "Light theme" else "Dark theme") }
+                    TextButton(onClick = { showFiles = false }) { Text("Close") }
+                }
+            }
         )
         if (showNewFile) AlertDialog(
             onDismissRequest = { showNewFile = false },
@@ -345,13 +386,58 @@ private fun CodeDevApp() {
             },
             dismissButton = { TextButton(onClick = { showNewFile = false }) { Text("Cancel") } }
         )
+        if (showFindReplace) AlertDialog(
+            onDismissRequest = { showFindReplace = false },
+            containerColor = surface,
+            title = { Text("Find and replace", color = foreground) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = findText,
+                        onValueChange = { findText = it },
+                        singleLine = true,
+                        label = { Text("Find") }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = replaceText,
+                        onValueChange = { replaceText = it },
+                        singleLine = true,
+                        label = { Text("Replace with") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (findText.isNotEmpty()) {
+                        val count = Regex(Regex.escape(findText)).findAll(code).count()
+                        val updated = code.replace(findText, replaceText)
+                        if (updated != code) {
+                            updateEditor(androidx.compose.ui.text.input.TextFieldValue(updated, TextRange(updated.length)))
+                            status = "Replaced $count occurrence(s)"
+                        } else status = "No matches found"
+                    } else status = "Enter text to find"
+                    showFindReplace = false
+                }) { Text("Replace all") }
+            },
+            dismissButton = { TextButton(onClick = { showFindReplace = false }) { Text("Cancel") } }
+        )
         if (showPreview) AlertDialog(
             onDismissRequest = { showPreview = false },
             containerColor = surface,
             title = { Text("Live preview", color = foreground) },
             text = {
                 Column(Modifier.fillMaxWidth()) {
-                    Text(if (language == CodeLanguage.CSS) "CSS is previewed inside a small HTML page." else "Preview of the current HTML document.", color = subtle, fontSize = 11.sp)
+                    Text(
+                        when (language) {
+                            CodeLanguage.CSS -> "Previewing this stylesheet in a sample page."
+                            CodeLanguage.JAVASCRIPT -> "Running this JavaScript module in the project preview."
+                            CodeLanguage.HTML -> "Previewing the HTML page with local CSS and JavaScript files."
+                            else -> "The web preview supports HTML, CSS and JavaScript."
+                        },
+                        color = subtle,
+                        fontSize = 11.sp
+                    )
                     Spacer(Modifier.height(10.dp))
                     AndroidView(
                         modifier = Modifier.fillMaxWidth().height(390.dp).background(Color.White, RoundedCornerShape(10.dp)),
