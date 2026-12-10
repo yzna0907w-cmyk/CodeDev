@@ -424,38 +424,17 @@ private fun CodeDevApp() {
                 if (activeDestination == "Editor") {
                 Column(Modifier.widthIn(max = 1100.dp).fillMaxSize().align(Alignment.TopCenter)) {
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        projectFiles.forEach { path ->
-                            val selected = path == fileName
-                            Text(
-                                path.substringAfterLast('/'),
-                                Modifier.background(if (selected) Accent.copy(alpha = .16f) else surface, RoundedCornerShape(9.dp))
-                                    .border(1.dp, if (selected) Accent.copy(alpha = .45f) else Line, RoundedCornerShape(9.dp))
-                                    .clickable {
-                                        runCatching {
-                                            workspace.write(fileName, code)
-                                            editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
-                                            fileName = path
-                                            language = CodeLanguage.fromName(path)
-                                            undoHistory = emptyList()
-                                            redoHistory = emptyList()
-                                            activeDestination = "Editor"
-                                            markEditorActive()
-                                            status = "Opened $path"
-                                        }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
-                                    }.padding(horizontal = 12.dp, vertical = 9.dp),
-                                color = if (selected) Accent else subtle, fontSize = 11.sp, maxLines = 1
-                            )
-                        }
-                        Text("+", Modifier.background(Raised, RoundedCornerShape(9.dp)).clickable {
-                            newFilePath = ""; showNewFile = true
-                        }.padding(horizontal = 14.dp, vertical = 8.dp), color = Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        HeaderAction("Undo") { undo() }
+                        HeaderAction("Redo") { redo() }
+                        Spacer(Modifier.weight(1f))
+                        Text("CODE", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("CODE EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
@@ -480,41 +459,18 @@ private fun CodeDevApp() {
                             BasicTextField(
                                 value = editor,
                                 onValueChange = { next ->
-                                val textChanged = next.text != code
-                                updateEditor(next)
-                                if (textChanged) status = "Unsaved changes"
-                                activeDestination = "Editor"
-                                markEditorActive()
-                            },
+                                    val textChanged = next.text != code
+                                    updateEditor(next)
+                                    if (textChanged) status = "Unsaved changes"
+                                    activeDestination = "Editor"
+                                    markEditorActive()
+                                },
                                 modifier = Modifier.fillMaxSize().padding(if (compact) 11.dp else 15.dp).verticalScroll(editorScroll),
                                 textStyle = TextStyle(color = foreground, fontSize = if (compact) 12.sp else 13.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace),
                                 visualTransformation = CodeSyntaxHighlighting(language.label, dark),
                                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
                             )
                             if (code.isEmpty()) Text("Start writing your code…", Modifier.padding(14.dp), color = subtle, fontSize = 12.sp)
-                        }
-                    }
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("QUICK INSERT", color = subtle, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text("Suggestions", color = Blue, fontSize = 9.sp)
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 7.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            suggestions.forEach { suggestion ->
-                                Text(suggestion, Modifier.background(Raised, RoundedCornerShape(8.dp)).clickable {
-                                    val p = editor.selection.start.coerceIn(0, code.length)
-                                    val before = code.substring(0, p)
-                                    val match = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty()
-                                    val start = p - match.length
-                                    val next = code.substring(0, start) + suggestion + code.substring(p)
-                                    updateEditor(androidx.compose.ui.text.input.TextFieldValue(next, TextRange(start + suggestion.length)))
-                                    status = "Inserted suggestion"
-                                }.padding(horizontal = 11.dp, vertical = 8.dp), color = Blue, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                            }
                         }
                     }
                 }
