@@ -20,6 +20,7 @@ object ArchiveExtractor {
         var directories = 0
         var totalBytes = 0L
         var entries = 0
+        val existingPaths = workspace.listFiles().toMutableSet()
 
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
@@ -34,7 +35,10 @@ object ArchiveExtractor {
                     continue
                 }
 
-                val normalized = rawPath.trimStart('/')
+                require(!rawPath.startsWith("/") && !Regex("^[A-Za-z]:").containsMatchIn(rawPath)) {
+                    "Archive contains an absolute file path"
+                }
+                val normalized = rawPath
                 require(normalized.isNotBlank()) { "Archive contains an empty file path" }
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(BUFFER_SIZE)
@@ -48,8 +52,21 @@ object ArchiveExtractor {
                     output.write(buffer, 0, count)
                 }
 
-                workspace.writeBytes(normalized, output.toByteArray())
-                extracted += normalized
+                val parts = normalized.split('/')
+                val leaf = parts.last()
+                val parent = parts.dropLast(1).joinToString("/")
+                val extension = leaf.substringAfterLast('.', "").takeIf { leaf.contains('.') }
+                val stem = if (extension == null) leaf else leaf.removeSuffix(".$extension")
+                var destination = normalized
+                var suffix = 2
+                while (destination in existingPaths) {
+                    val duplicate = if (extension == null) "$stem ($suffix)" else "$stem ($suffix).$extension"
+                    destination = if (parent.isEmpty()) duplicate else "$parent/$duplicate"
+                    suffix++
+                }
+                workspace.writeBytes(destination, output.toByteArray())
+                existingPaths += destination
+                extracted += destination
                 zip.closeEntry()
             }
         }
