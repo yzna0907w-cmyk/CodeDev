@@ -31,7 +31,7 @@ The preview blocks external navigation and external network resource requests. T
 
 CodeDev includes the official Discord Social SDK 1.11.24259 AAR and a C++/JNI bridge for Android Rich Presence. The registered application ID is `1580248222146756711`. The integration uses the SDK's unauthenticated Android RPC presence path: it does not request OAuth login and does not use a bot token or selfbot.
 
-Open the Discord control in CodeDev and choose **Enable** to publish **Playing CodeDev**. The activity follows active editing: the large image is the current language asset and the small image is the CodeDev asset. The details line shows the project-relative file path and the state line shows the language and cursor line. After two minutes without editor activity, only the CodeDev image is shown. Upload the image keys in `discord-assets/` to the Discord Developer Portal before expecting custom artwork.
+Rich Presence is updated automatically when the user opens a source file or edits code; no Discord login prompt, Enable button, or bot token is required. The activity follows active editing: the large image is the current language asset and the small image is the CodeDev asset. The details line shows the project-relative file path and the state line shows the language and cursor line. After two minutes without editor activity, only the CodeDev image is shown. Upload the image keys in `discord-assets/` to the Discord Developer Portal before expecting custom artwork.
 
 The native bridge is compiled through CMake and Android NDK using the SDK's Prefab package. CI verifies that the native library links and that the APK packages successfully. Actual presence delivery still needs to be checked on a device with the Discord Android app installed.
 
