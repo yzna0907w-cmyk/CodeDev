@@ -9,6 +9,8 @@ namespace {
 constexpr uint64_t kApplicationId = 1580248222146756711ULL;
 std::unique_ptr<discordpp::Client> gClient;
 std::string gLastStatus = "Discord presence is inactive";
+std::string gPendingDetails;
+std::string gPendingState;
 
 std::string fromJava(JNIEnv* env, jstring value) {
     if (value == nullptr) return {};
@@ -38,6 +40,18 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeInitialize(JNIEnv*, jobject) {
             switch (status) {
                 case discordpp::Client::Status::Ready:
                     gLastStatus = "Discord SDK ready";
+                    if (!gPendingDetails.empty() || !gPendingState.empty()) {
+                        discordpp::Activity activity;
+                        activity.SetType(discordpp::ActivityTypes::Playing);
+                        if (!gPendingDetails.empty()) activity.SetDetails(gPendingDetails);
+                        if (!gPendingState.empty()) activity.SetState(gPendingState);
+                        gClient->UpdateRichPresence(std::move(activity),
+                            [](discordpp::ClientResult result) {
+                                gLastStatus = result.Successful()
+                                    ? "Discord Rich Presence updated"
+                                    : "Discord update failed: " + result.ToString();
+                            });
+                    }
                     break;
                 case discordpp::Client::Status::Connecting:
                     gLastStatus = "Connecting to Discord";
@@ -55,7 +69,8 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeInitialize(JNIEnv*, jobject) {
                     break;
             }
         });
-    gLastStatus = "Discord SDK initialized";
+    gLastStatus = "Connecting to Discord";
+    gClient->Connect();
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -66,13 +81,17 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeUpdatePresence(
         return;
     }
 
+    gPendingDetails = fromJava(env, details);
+    gPendingState = fromJava(env, state);
+    if (gClient->GetStatus() != discordpp::Client::Status::Ready) {
+        gLastStatus = "Waiting for Discord connection";
+        return;
+    }
+
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Playing);
-
-    const std::string detailsText = fromJava(env, details);
-    const std::string stateText = fromJava(env, state);
-    if (!detailsText.empty()) activity.SetDetails(detailsText);
-    if (!stateText.empty()) activity.SetState(stateText);
+    if (!gPendingDetails.empty()) activity.SetDetails(gPendingDetails);
+    if (!gPendingState.empty()) activity.SetState(gPendingState);
 
     gLastStatus = "Sending Rich Presence update";
     gClient->UpdateRichPresence(
@@ -88,6 +107,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_yznacodedev_DiscordPresenceBridge_nativeClearPresence(JNIEnv*, jobject) {
     if (gClient) {
         gClient->ClearRichPresence();
+        gPendingDetails.clear();
+        gPendingState.clear();
         gLastStatus = "Discord Rich Presence cleared";
     }
 }
@@ -106,7 +127,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_yznacodedev_DiscordPresenceBridge_nativeShutdown(JNIEnv*, jobject) {
     if (gClient) {
         gClient->ClearRichPresence();
-        discordpp::RunCallbacks();
+        gClient->Disconnect();
+        for (int i = 0; i < 4; ++i) discordpp::RunCallbacks();
         gClient.reset();
     }
     gLastStatus = "Discord presence is inactive";
