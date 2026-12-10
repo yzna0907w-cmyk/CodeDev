@@ -798,9 +798,19 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
     val candidates = when (language) {
         CodeLanguage.HTML -> listOf("html", "head", "body", "main", "header", "footer", "section", "div", "span", "p", "h1", "h2", "button", "a", "img", "script", "style", "link", "meta", "class", "id", "href", "src", "alt")
         CodeLanguage.CSS -> listOf("display", "flex", "grid", "color", "background", "padding", "margin", "border", "border-radius", "font-size", "font-family", "width", "height", "gap", "align-items", "justify-content", "position", "hover", "transition", "transform")
-        CodeLanguage.JAVASCRIPT -> listOf("const", "let", "function", "return", "console", "document", "querySelector", "addEventListener", "classList", "map", "filter", "async", "await")
-        CodeLanguage.KOTLIN -> listOf("fun", "val", "var", "class", "data", "when", "if", "else", "return", "println")
-        CodeLanguage.C, CodeLanguage.CPP -> listOf("include", "stdio.h", "iostream", "int", "main", "return", "printf", "cout", "const", "struct")
+        CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> listOf("const", "let", "function", "return", "console", "document", "querySelector", "addEventListener", "classList", "map", "filter", "async", "await", "interface", "type", "export", "import")
+        CodeLanguage.PYTHON -> listOf("def", "class", "return", "print", "self", "import", "from", "if", "elif", "else", "for", "while", "async", "await", "with", "try", "except")
+        CodeLanguage.JAVA -> listOf("public", "private", "class", "static", "void", "int", "String", "return", "new", "import", "package", "interface", "extends")
+        CodeLanguage.KOTLIN -> listOf("fun", "val", "var", "class", "data", "when", "if", "else", "return", "println", "suspend", "object")
+        CodeLanguage.RUST -> listOf("fn", "let", "mut", "pub", "struct", "impl", "enum", "match", "use", "mod", "self", "println!")
+        CodeLanguage.GO -> listOf("package", "import", "func", "var", "const", "type", "struct", "interface", "return", "go", "defer", "fmt")
+        CodeLanguage.C, CodeLanguage.CPP -> listOf("include", "stdio.h", "iostream", "int", "main", "return", "printf", "cout", "const", "struct", "namespace", "using")
+        CodeLanguage.JSON -> listOf("true", "false", "null")
+        CodeLanguage.SQL -> listOf("SELECT", "FROM", "WHERE", "JOIN", "INSERT", "UPDATE", "DELETE", "CREATE", "TABLE", "ORDER BY", "GROUP BY")
+        CodeLanguage.SHELL -> listOf("echo", "if", "then", "else", "fi", "for", "while", "do", "done", "export", "function")
+        CodeLanguage.RUBY -> listOf("def", "class", "module", "end", "puts", "require", "return", "if", "else", "each")
+        CodeLanguage.PHP -> listOf("function", "class", "public", "private", "return", "echo", "foreach", "namespace", "use")
+        CodeLanguage.SWIFT -> listOf("func", "let", "var", "class", "struct", "enum", "import", "return", "guard", "async", "await")
         CodeLanguage.TEXT -> listOf("TODO", "NOTE")
     }
     return candidates.filter { prefix.isEmpty() || it.startsWith(prefix) }.take(8).ifEmpty { candidates.take(6) }
