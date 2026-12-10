@@ -38,6 +38,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import java.io.ByteArrayInputStream
 import java.io.BufferedReader
 import java.io.File
@@ -121,6 +123,16 @@ private fun CodeDevApp() {
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
     var activeDestination by remember { mutableStateOf("Editor") }
+    var compilerEndpoint by remember { mutableStateOf("") }
+    var compilerToken by remember { mutableStateOf("") }
+    var compilerRuntimes by remember { mutableStateOf<List<CompilerRuntime>>(emptyList()) }
+    var selectedCompilerRuntime by remember { mutableStateOf<CompilerRuntime?>(null) }
+    var compilerRuntimeQuery by remember { mutableStateOf("") }
+    var compilerStdin by remember { mutableStateOf("") }
+    var compilerOutput by remember { mutableStateOf("") }
+    var compilerError by remember { mutableStateOf("") }
+    var compilerBusy by remember { mutableStateOf(false) }
+    val compilerScope = rememberCoroutineScope()
     var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
     var discordPresenceEnabled by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
@@ -522,32 +534,170 @@ private fun CodeDevApp() {
             confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } },
             dismissButton = { TextButton(onClick = { showPreview = false; saveFile.launch(fileName) }) { Text("Save") } }
         )
-        if (showCompiler) AlertDialog(
-            onDismissRequest = { showCompiler = false },
-            containerColor = surface,
-            title = { Text("Language runtimes", color = foreground) },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("CodeDev runs web projects locally in Android WebView. Native toolchains are not bundled, so unsupported languages are clearly marked instead of pretending to compile.", color = subtle, fontSize = 12.sp)
+        if (showCompiler) androidx.compose.ui.window.Dialog(
+            onDismissRequest = { if (!compilerBusy) showCompiler = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(12.dp).heightIn(max = 760.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = surface,
+                tonalElevation = 8.dp
+            ) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Code Runner", color = foreground, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Compile and execute project files", color = subtle, fontSize = 11.sp)
+                        }
+                        Text("REMOTE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.background(Accent.copy(alpha = .12f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 6.dp))
+                    }
                     Spacer(Modifier.height(14.dp))
-                    CompilerCapabilities.all.forEach { capability ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.padding(top = 5.dp).size(8.dp).background(if (capability.available) Accent else Color(0xFFE0A36B), CircleShape))
-                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                Text(capability.language, color = foreground, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text(capability.engine, color = if (capability.available) Accent else subtle, fontSize = 11.sp)
-                                Text(capability.description, color = subtle, fontSize = 10.sp)
+                    Text("Compiler server", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = compilerEndpoint,
+                        onValueChange = { compilerEndpoint = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Piston-compatible HTTPS endpoint") },
+                        placeholder = { Text("https://your-compiler-host") }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = compilerToken,
+                        onValueChange = { compilerToken = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Authorization token (optional)") }
+                    )
+                    Text("Code is sent to this server only after you tap Run. Use a server you trust; the token stays in this screen and is not saved.", color = subtle, fontSize = 10.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            enabled = !compilerBusy && compilerEndpoint.isNotBlank(),
+                            onClick = {
+                                compilerScope.launch {
+                                    compilerBusy = true
+                                    compilerError = ""
+                                    try {
+                                        val loaded = withContext(Dispatchers.IO) {
+                                            CompilerService.fetchRuntimes(compilerEndpoint, compilerToken)
+                                        }
+                                        compilerRuntimes = loaded
+                                        val preferred = when (language) {
+                                            CodeLanguage.HTML -> "html"
+                                            CodeLanguage.CSS -> "css"
+                                            CodeLanguage.JAVASCRIPT -> "javascript"
+                                            CodeLanguage.KOTLIN -> "kotlin"
+                                            CodeLanguage.C -> "c"
+                                            CodeLanguage.CPP -> "cpp"
+                                            CodeLanguage.TEXT -> ""
+                                        }
+                                        selectedCompilerRuntime = loaded.firstOrNull {
+                                            it.language.equals(preferred, true) || it.aliases.any { alias -> alias.equals(preferred, true) }
+                                        } ?: loaded.firstOrNull()
+                                        compilerRuntimeQuery = selectedCompilerRuntime?.label.orEmpty()
+                                        status = "Loaded ${loaded.size} compiler runtimes"
+                                    } catch (error: Exception) {
+                                        compilerError = error.message ?: "Could not load compiler runtimes"
+                                    } finally {
+                                        compilerBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (compilerBusy) "Connecting…" else "Load languages") }
+                        Text("${compilerRuntimes.size} runtimes", color = subtle, fontSize = 11.sp)
+                    }
+                    if (compilerRuntimes.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = compilerRuntimeQuery,
+                            onValueChange = { compilerRuntimeQuery = it; selectedCompilerRuntime = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Choose language and version") },
+                            placeholder = { Text("Search Python, Rust, Kotlin, C++…") }
+                        )
+                        compilerRuntimes.filter {
+                            compilerRuntimeQuery.isBlank() ||
+                                it.label.contains(compilerRuntimeQuery, true) ||
+                                it.aliases.any { alias -> alias.contains(compilerRuntimeQuery, true) }
+                        }.take(8).forEach { runtime ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    selectedCompilerRuntime = runtime
+                                    compilerRuntimeQuery = runtime.label
+                                }.padding(vertical = 7.dp, horizontal = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(runtime.label, Modifier.weight(1f), color = if (selectedCompilerRuntime == runtime) Accent else foreground, fontSize = 12.sp)
+                                if (selectedCompilerRuntime == runtime) Text("SELECTED", color = Accent, fontSize = 9.sp)
                             }
                         }
-                        Divider(color = Line.copy(alpha = .65f))
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = compilerStdin,
+                            onValueChange = { compilerStdin = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            label = { Text("Program input (stdin)") },
+                            placeholder = { Text("Optional input for your program") }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Button(
+                            enabled = !compilerBusy && selectedCompilerRuntime != null,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val runtime = selectedCompilerRuntime ?: return@Button
+                                compilerScope.launch {
+                                    compilerBusy = true
+                                    compilerError = ""
+                                    compilerOutput = ""
+                                    try {
+                                        val sources = withContext(Dispatchers.IO) {
+                                            workspace.readAll().toMutableMap().apply { put(fileName, code) }
+                                        }
+                                        val result = withContext(Dispatchers.IO) {
+                                            CompilerService.execute(
+                                                endpoint = compilerEndpoint,
+                                                token = compilerToken,
+                                                runtime = runtime,
+                                                projectFiles = sources,
+                                                entryPath = fileName,
+                                                stdin = compilerStdin
+                                            )
+                                        }
+                                        compilerOutput = result.output + "\\n\\nExit code: " + (result.exitCode?.toString() ?: "unknown")
+                                        status = if (result.succeeded) "Program finished successfully" else "Program finished with errors"
+                                    } catch (error: Exception) {
+                                        compilerError = error.message ?: "Execution failed"
+                                    } finally {
+                                        compilerBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (compilerBusy) "Running…" else "Run current project") }
                     }
+                    if (compilerError.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(compilerError, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                    }
+                    if (compilerOutput.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text("OUTPUT", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Box(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                            Text(compilerOutput, color = Color(0xFFD6E4EC), fontSize = 11.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("HTML, CSS and JavaScript can also run locally through the Web preview. Remote runtimes are supplied by your configured compiler server; CodeDev does not bundle every language compiler.", color = subtle, fontSize = 10.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text("To run HTML, CSS or JavaScript, open the matching file and tap Run. Kotlin, C and C++ editing and highlighting work, but compilation is not available in this build.", color = subtle, fontSize = 11.sp)
+                    TextButton(onClick = { if (!compilerBusy) showCompiler = false }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showCompiler = false }) { Text("Close") } },
-            dismissButton = { TextButton(onClick = { showCompiler = false; showPreview = true }) { Text("Open web runner") } }
-        )
+            }
+        }
         val cursorLine = editor.text
             .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
             .count { it == '\n' } + 1
