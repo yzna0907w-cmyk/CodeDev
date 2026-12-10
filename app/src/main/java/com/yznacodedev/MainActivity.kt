@@ -929,13 +929,13 @@ private fun CodeDevApp() {
             delay(650)
             val isEditing = editorPresenceActive && activeDestination == "Editor" && language != CodeLanguage.TEXT
             val languageAsset = if (isEditing) DiscordLanguageAssets.keyFor(language.name) else null
-            val largeAsset = languageAsset ?: "codedev"
+            val largeAsset = languageAsset.orEmpty()
             val details = if (isEditing) "Editing " + fileName.take(120) else "Code workspace"
             val presenceState = if (isEditing) language.label + " • Line " + cursorLine else "Your coding workspace"
             runCatching {
                 DiscordPresenceBridge.updatePresence(
                     details, presenceState.take(128), largeAsset,
-                    if (languageAsset != null) language.label else "CodeDev",
+                    if (languageAsset != null) language.label else "",
                     if (languageAsset != null) "codedev" else ""
                 )
                 discordStatus = "Automatic · " + presenceState
