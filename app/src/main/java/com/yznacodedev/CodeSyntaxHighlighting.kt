@@ -11,14 +11,18 @@ import androidx.compose.ui.text.input.VisualTransformation
 /** Lightweight lexical highlighting. It never changes the source text. */
 class CodeSyntaxHighlighting(
     private val language: String,
-    private val darkTheme: Boolean
+    private val darkTheme: Boolean,
+    private val keywordOverride: Color? = null,
+    private val stringOverride: Color? = null,
+    private val commentOverride: Color? = null,
+    private val numberOverride: Color? = null
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val source = text.text
-        val comment = if (darkTheme) Color(0xFF78958B) else Color(0xFF54776A)
-        val string = if (darkTheme) Color(0xFFE6B982) else Color(0xFF95601F)
-        val keyword = if (darkTheme) Color(0xFFC5A5FF) else Color(0xFF7043A8)
-        val number = if (darkTheme) Color(0xFF93C7FF) else Color(0xFF2866A0)
+        val comment = commentOverride ?: if (darkTheme) Color(0xFF78958B) else Color(0xFF54776A)
+        val string = stringOverride ?: if (darkTheme) Color(0xFFE6B982) else Color(0xFF95601F)
+        val keyword = keywordOverride ?: if (darkTheme) Color(0xFFC5A5FF) else Color(0xFF7043A8)
+        val number = numberOverride ?: if (darkTheme) Color(0xFF93C7FF) else Color(0xFF2866A0)
         val tag = if (darkTheme) Color(0xFF78DCC8) else Color(0xFF087E70)
         val function = if (darkTheme) Color(0xFF9FC7FF) else Color(0xFF315E9B)
         val property = if (darkTheme) Color(0xFFB6D68B) else Color(0xFF577E2C)

@@ -198,7 +198,7 @@ private fun CodeDevApp() {
         if (uri != null) runCatching {
             val destination = File(context.filesDir, "profile/avatar")
             destination.parentFile?.mkdirs()
-            context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use(input::copyTo) }
+            context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
                 ?: error("Could not read selected image")
             avatarPath = destination.absolutePath
             preferences.edit().putString("avatar_path", avatarPath).apply()
@@ -1053,17 +1053,7 @@ private fun CodeDevApp() {
                     Spacer(Modifier.height(12.dp))
                     Text(discordStatus, color = Accent, fontSize = 12.sp)
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = {
-                            dark = !dark
-                            if (!dark) pureBlack = false
-                        }) { Text(if (dark) "Light theme" else "Dark theme") }
-                        TextButton(onClick = {
-                            pureBlack = !pureBlack
-                            dark = true
-                            preferences.edit().putBoolean("pure_black_theme", pureBlack).apply()
-                        }) { Text(if (pureBlack) "Standard dark" else "Pure black") }
-                    }
+                    Text("Theme and editor colors are available in Settings.", color = subtle, fontSize = 11.sp)
                 }
             },
             confirmButton = {
