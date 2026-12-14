@@ -356,7 +356,9 @@ private fun CodeDevApp() {
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             val sectionTitle = when (activeDestination) {
                                 "Files" -> "Project files"
-                                "Extract" -> "Extract archive"
+                                "Tools" -> "Project tools"
+                                "Languages" -> "Languages & libraries"
+                                "Settings" -> "Personalize CodeDev"
                                 else -> "Code editor"
                             }
                             Text("CodeDev", color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -369,7 +371,9 @@ private fun CodeDevApp() {
                                 HeaderAction("⋯") { showDiscord = true }
                             }
                             "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }
-                            "Extract" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+                            "Tools" -> HeaderAction("Choose ZIP", true)
+                            "Languages" -> HeaderAction("Run settings") { showCompiler = true }
+                            "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") } { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                         }
                     }
                     if (activeDestination == "Editor") {
@@ -411,7 +415,7 @@ private fun CodeDevApp() {
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf("Editor", "Files", "Extract").forEach { destination ->
+                        listOf("Editor", "Files", "Tools", "Languages", "Settings").forEach { destination ->
                             val selected = activeDestination == destination
                             Column(
                                 Modifier.weight(1f)
@@ -426,7 +430,7 @@ private fun CodeDevApp() {
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    when (destination) { "Editor" -> "</>"; "Files" -> "▤"; else -> "ZIP" },
+                                    when (destination) { "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; "Languages" -> "λ"; else -> "⚙" },
                                     color = if (selected) Accent else subtle,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
@@ -539,13 +543,15 @@ private fun CodeDevApp() {
                         }
                         if (projectFiles.isEmpty()) Text("No files yet. Import or create your first file.", color = subtle, fontSize = 12.sp)
                     }
-                } else if (activeDestination == "Extract") {
+                } else if (activeDestination == "Tools") {
                     Column(
                         Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)
                             .verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("Unpack a ZIP", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Project tools", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showCompiler = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Code Runner · Python locally / remote compilers", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
+                        Text("Unpack a ZIP archive", color = foreground, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("Choose an archive and CodeDev will extract its folders and files directly into your current project.", color = subtle, fontSize = 13.sp, lineHeight = 20.sp)
                         Box(
                             Modifier.fillMaxWidth().background(surface, RoundedCornerShape(18.dp))
