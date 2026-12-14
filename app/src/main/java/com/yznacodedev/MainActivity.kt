@@ -494,7 +494,7 @@ private fun CodeDevApp() {
                                 },
                                 modifier = Modifier.fillMaxSize().padding(if (compact) 11.dp else 15.dp).verticalScroll(editorScroll),
                                 textStyle = TextStyle(color = foreground, fontSize = if (compact) 12.sp else 13.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace),
-                                visualTransformation = CodeSyntaxHighlighting(language.label, dark),
+                                visualTransformation = CodeSyntaxHighlighting(language.label, dark, Color(keywordArgb), Color(stringArgb), Color(commentArgb), Color(numberArgb)),
                                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
                             )
                             if (code.isEmpty()) Text("Start writing your code…", Modifier.padding(14.dp), color = subtle, fontSize = 12.sp)
@@ -571,6 +571,62 @@ private fun CodeDevApp() {
                         Text(extractStatus, color = if (extractStatus.startsWith("Extraction failed")) Color(0xFFFF8A80) else subtle, fontSize = 12.sp, lineHeight = 18.sp)
                         Text("Safety limits: up to 1,500 entries and 100 MB extracted data. Paths are restricted to the project folder.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
                     }
+                } else if (activeDestination == "Languages") {
+                    CodeDevLanguagesScreen(
+                        installedPaths = projectFiles.toSet(),
+                        busy = compilerBusy,
+                        message = libraryStatus,
+                        onOpenRunner = { showCompiler = true },
+                        onInstall = { library ->
+                            compilerScope.launch {
+                                compilerBusy = true
+                                libraryStatus = "Installing " + library.name
+                                try {
+                                    val installed = withContext(Dispatchers.IO) { WebLibraryInstaller.install(library, workspace) }
+                                    projectFiles.clear()
+                                    projectFiles.addAll(workspace.listFiles())
+                                    libraryStatus = "Installed " + library.name + " · " + installed.size + " files"
+                                } catch (error: Exception) {
+                                    libraryStatus = "Install failed: " + (error.message ?: "unknown error")
+                                } finally {
+                                    compilerBusy = false
+                                }
+                            }
+                        }
+                    )
+                } else if (activeDestination == "Settings") {
+                    CodeDevSettingsScreen(
+                        displayName = profileName,
+                        avatar = profileBitmap,
+                        theme = themeChoice,
+                        accent = accentArgb,
+                        syntaxColors = mapOf("keyword" to keywordArgb, "string" to stringArgb, "comment" to commentArgb, "number" to numberArgb),
+                        onNameChange = { profileName = it; preferences.edit().putString("name", it).apply() },
+                        onChooseAvatar = { avatarPicker.launch("image/*") },
+                        onRemoveAvatar = {
+                            runCatching { File(avatarPath).delete() }
+                            avatarPath = ""
+                            preferences.edit().remove("avatar_path").apply()
+                        },
+                        onThemeChange = { selected ->
+                            themeChoice = selected
+                            dark = selected != "light"
+                            pureBlack = selected == "black"
+                            preferences.edit().putString("theme_choice", selected).putBoolean("pure_black_theme", pureBlack).apply()
+                        },
+                        onAccentChange = { color ->
+                            accentArgb = color
+                            preferences.edit().putInt("accent_color", color).apply()
+                        },
+                        onSyntaxColorChange = { key, color ->
+                            when (key) {
+                                "keyword" -> { keywordArgb = color; preferences.edit().putInt("syntax_keyword", color).apply() }
+                                "string" -> { stringArgb = color; preferences.edit().putInt("syntax_string", color).apply() }
+                                "comment" -> { commentArgb = color; preferences.edit().putInt("syntax_comment", color).apply() }
+                                "number" -> { numberArgb = color; preferences.edit().putInt("syntax_number", color).apply() }
+                            }
+                        }
+                    )
                 }
             }
         }
