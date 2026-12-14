@@ -1,0 +1,140 @@
+package com.yznacodedev
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+
+@Composable
+fun CodeDevSettingsScreen(
+    displayName: String,
+    avatar: ImageBitmap?,
+    theme: String,
+    accent: Int,
+    syntaxColors: Map<String, Int>,
+    onNameChange: (String) -> Unit,
+    onChooseAvatar: () -> Unit,
+    onRemoveAvatar: () -> Unit,
+    onThemeChange: (String) -> Unit,
+    onAccentChange: (Int) -> Unit,
+    onSyntaxColorChange: (String, Int) -> Unit
+) {
+    val foreground = if (theme == "light") Color(0xFF17212B) else Color(0xFFF4EFF8)
+    val subtle = if (theme == "light") Color(0xFF687887) else Color(0xFF9A91A8)
+    val surface = when (theme) {
+        "light" -> Color.White
+        "black" -> Color(0xFF080808)
+        "graphite" -> Color(0xFF20232B)
+        else -> Color(0xFF121019)
+    }
+    val border = if (theme == "light") Color(0xFFDCE2E8) else Color(0xFF30283B)
+    val accentColor = Color(accent)
+    val swatches = listOf(0xFFFF65B7.toInt(), 0xFFB69AFF.toInt(), 0xFF55C7B5.toInt(), 0xFF6EA8FF.toInt(), 0xFFFFB454.toInt(), 0xFFE7E7E7.toInt())
+    val syntaxSwatches = listOf(0xFFC5A5FF.toInt(), 0xFFE6B982.toInt(), 0xFF78958B.toInt(), 0xFF93C7FF.toInt(), 0xFFFF65B7.toInt(), 0xFF78DCC8.toInt(), 0xFFFFFFFF.toInt())
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 760.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Settings", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Your profile and editor preferences. Profile images are stored only in this app's private storage.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (avatar != null) Image(avatar, null, Modifier.size(64.dp).background(surface, CircleShape), contentScale = ContentScale.Crop)
+            else Box(Modifier.size(64.dp).background(surface, CircleShape), contentAlignment = Alignment.Center) { Text("</>", color = accentColor, fontWeight = FontWeight.Bold) }
+            Column(Modifier.weight(1f)) {
+                Text(displayName.ifBlank { "Developer" }, color = foreground, fontWeight = FontWeight.Bold)
+                Text("Device-only profile picture", color = subtle, fontSize = 10.sp)
+            }
+            TextButton(onClick = onChooseAvatar) { Text("Choose") }
+        }
+        if (avatar != null) TextButton(onClick = onRemoveAvatar) { Text("Remove picture") }
+        OutlinedTextField(value = displayName, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Display name") })
+        Divider(color = border)
+        Text("THEME", color = accentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        listOf("midnight" to "Midnight", "black" to "Pure black", "graphite" to "Graphite", "light" to "Light").forEach { item ->
+            Row(Modifier.fillMaxWidth().background(if (theme == item.first) accentColor.copy(alpha = .13f) else surface, RoundedCornerShape(11.dp)).border(1.dp, border, RoundedCornerShape(11.dp)).clickable { onThemeChange(item.first) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(item.second, Modifier.weight(1f), color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                if (theme == item.first) Text("SELECTED", color = accentColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Divider(color = border)
+        Text("ACCENT COLOR", color = accentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            swatches.forEach { color ->
+                Box(Modifier.size(34.dp).background(Color(color), CircleShape).border(if (accent == color) 3.dp else 1.dp, foreground.copy(alpha = .7f), CircleShape).clickable { onAccentChange(color) })
+            }
+        }
+        Divider(color = border)
+        Text("SYNTAX COLORS", color = accentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        listOf("keyword" to "Keywords", "string" to "Strings", "comment" to "Comments", "number" to "Numbers").forEach { entry ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(entry.second, Modifier.weight(1f), color = foreground, fontSize = 12.sp)
+                syntaxSwatches.forEach { color ->
+                    Box(Modifier.padding(start = 5.dp).size(23.dp).background(Color(color), CircleShape).border(if (syntaxColors[entry.first] == color) 2.dp else 0.dp, foreground, CircleShape).clickable { onSyntaxColorChange(entry.first, color) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CodeDevLanguagesScreen(
+    installedPaths: Set<String>,
+    busy: Boolean,
+    message: String,
+    onInstall: (WebLibrary) -> Unit,
+    onOpenRunner: () -> Unit
+) {
+    val foreground = Color(0xFFF4EFF8)
+    val subtle = Color(0xFF9A91A8)
+    val accent = Color(0xFFFF65B7)
+    val surface = Color(0xFF121019)
+    val line = Color(0xFF30283B)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 760.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Text("Languages & libraries", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Editing support and execution engines are different. This page shows what is actually available.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
+        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp)).border(1.dp, line, RoundedCornerShape(13.dp)).clickable(onClick = onOpenRunner).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Code Runner", color = foreground, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Python runs locally. Other languages use a compiler server you configure.", color = subtle, fontSize = 10.sp)
+            }
+            Text("OPEN →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("LANGUAGES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        listOf("HTML · CSS · JavaScript" to "Local WebView runtime", "Python" to "Embedded local runtime", "Rust · Go · Java · Kotlin · C · C++ · Swift · PHP · Ruby · SQL" to "Editor support; compile through configured remote runner").forEach { row ->
+            Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(11.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(row.first, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(row.second, color = subtle, fontSize = 10.sp)
+                }
+            }
+        }
+        Divider(color = line)
+        Text("WEB LIBRARIES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Downloads are started only when you tap Install. The files are saved inside this project and remain available offline.", color = subtle, fontSize = 11.sp, lineHeight = 17.sp)
+        WebLibraryInstaller.catalog.forEach { library ->
+            val installed = library.files.all { it.path in installedPaths }
+            Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(library.name + " · " + library.version, color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(library.description, color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text(if (installed) "Installed in vendor/" else "Source: jsDelivr · HTTPS", color = if (installed) accent else subtle, fontSize = 9.sp)
+                }
+                TextButton(enabled = !busy && !installed, onClick = { onInstall(library) }) { Text(if (installed) "Installed" else "Install") }
+            }
+        }
+        if (message.isNotBlank()) Text(message, color = accent, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("React's UMD runtime is included; JSX/TSX transpilation is not bundled. Three.js is available as a local script for WebGL scenes.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
+    }
+}
