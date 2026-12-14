@@ -371,9 +371,9 @@ private fun CodeDevApp() {
                                 HeaderAction("⋯") { showDiscord = true }
                             }
                             "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }
-                            "Tools" -> HeaderAction("Choose ZIP", true)
+                            "Tools" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                             "Languages" -> HeaderAction("Run settings") { showCompiler = true }
-                            "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") } { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+                            "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") }
                         }
                     }
                     if (activeDestination == "Editor") {
@@ -573,6 +573,7 @@ private fun CodeDevApp() {
                     }
                 } else if (activeDestination == "Languages") {
                     CodeDevLanguagesScreen(
+                        theme = themeChoice,
                         installedPaths = projectFiles.toSet(),
                         busy = compilerBusy,
                         message = libraryStatus,
