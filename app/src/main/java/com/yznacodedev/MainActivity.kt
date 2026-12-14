@@ -1,6 +1,7 @@
 package com.yznacodedev
 
 import android.net.Uri
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -173,16 +176,38 @@ private fun CodeDevApp() {
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
-    var dark by remember { mutableStateOf(true) }
-    var pureBlack by remember { mutableStateOf(preferences.getBoolean("pure_black_theme", false)) }
-    val Ink = if (dark && pureBlack) Color.Black else Color(0xFF09080D)
-    val Panel = if (dark && pureBlack) Color(0xFF080808) else Color(0xFF121019)
-    val Raised = if (dark && pureBlack) Color(0xFF111111) else Color(0xFF1D1926)
-    val Line = if (dark && pureBlack) Color(0xFF242424) else Color(0xFF30283B)
-    val Muted = if (dark && pureBlack) Color(0xFF969696) else Color(0xFF9A91A8)
+    var themeChoice by remember { mutableStateOf(preferences.getString("theme_choice", "midnight") ?: "midnight") }
+    var dark by remember { mutableStateOf(themeChoice != "light") }
+    var pureBlack by remember { mutableStateOf(themeChoice == "black") }
+    var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", 0xFFFF65B7.toInt())) }
+    var keywordArgb by remember { mutableIntStateOf(preferences.getInt("syntax_keyword", 0xFFC5A5FF.toInt())) }
+    var stringArgb by remember { mutableIntStateOf(preferences.getInt("syntax_string", 0xFFE6B982.toInt())) }
+    var commentArgb by remember { mutableIntStateOf(preferences.getInt("syntax_comment", 0xFF78958B.toInt())) }
+    var numberArgb by remember { mutableIntStateOf(preferences.getInt("syntax_number", 0xFF93C7FF.toInt())) }
+    var avatarPath by remember { mutableStateOf(preferences.getString("avatar_path", "").orEmpty()) }
+    var libraryStatus by remember { mutableStateOf("") }
+    val Ink = if (themeChoice == "black") Color.Black else if (themeChoice == "graphite") Color(0xFF17191F) else Color(0xFF09080D)
+    val Panel = if (themeChoice == "black") Color(0xFF080808) else if (themeChoice == "graphite") Color(0xFF20232B) else Color(0xFF121019)
+    val Raised = if (themeChoice == "black") Color(0xFF111111) else if (themeChoice == "graphite") Color(0xFF292D37) else Color(0xFF1D1926)
+    val Line = if (themeChoice == "black") Color(0xFF242424) else if (themeChoice == "graphite") Color(0xFF393F4B) else Color(0xFF30283B)
+    val Muted = if (themeChoice == "black") Color(0xFF969696) else Color(0xFF9A91A8)
     val Bright = Color(0xFFF4EFF8)
-    val Accent = Color(0xFFFF65B7)
-    val Blue = if (dark && pureBlack) Color(0xFFB8B8B8) else Color(0xFFB69AFF)
+    val Accent = Color(accentArgb)
+    val Blue = if (themeChoice == "black") Color(0xFFB8B8B8) else Color(0xFFB69AFF)
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) runCatching {
+            val destination = File(context.filesDir, "profile/avatar")
+            destination.parentFile?.mkdirs()
+            context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use(input::copyTo) }
+                ?: error("Could not read selected image")
+            avatarPath = destination.absolutePath
+            preferences.edit().putString("avatar_path", avatarPath).apply()
+            status = "Profile image saved on this device"
+        }.onFailure { status = "Image could not be saved: " + (it.message ?: "unknown error") }
+    }
+    val profileBitmap = remember(avatarPath) {
+        avatarPath.takeIf { it.isNotBlank() }?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
+    }
     var undoHistory by remember(fileName) { mutableStateOf<List<String>>(emptyList()) }
     var redoHistory by remember(fileName) { mutableStateOf<List<String>>(emptyList()) }
     val code = editor.text
