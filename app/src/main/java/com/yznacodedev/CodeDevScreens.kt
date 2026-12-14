@@ -90,17 +90,18 @@ fun CodeDevSettingsScreen(
 
 @Composable
 fun CodeDevLanguagesScreen(
+    theme: String,
     installedPaths: Set<String>,
     busy: Boolean,
     message: String,
     onInstall: (WebLibrary) -> Unit,
     onOpenRunner: () -> Unit
 ) {
-    val foreground = Color(0xFFF4EFF8)
-    val subtle = Color(0xFF9A91A8)
+    val foreground = if (theme == "light") Color(0xFF17212B) else Color(0xFFF4EFF8)
+    val subtle = if (theme == "light") Color(0xFF687887) else Color(0xFF9A91A8)
     val accent = Color(0xFFFF65B7)
-    val surface = Color(0xFF121019)
-    val line = Color(0xFF30283B)
+    val surface = if (theme == "light") Color.White else if (theme == "black") Color(0xFF080808) else if (theme == "graphite") Color(0xFF20232B) else Color(0xFF121019)
+    val line = if (theme == "light") Color(0xFFDCE2E8) else Color(0xFF30283B)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 760.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Text("Languages & libraries", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Editing support and execution engines are different. This page shows what is actually available.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
