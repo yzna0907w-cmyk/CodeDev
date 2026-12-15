@@ -31,6 +31,24 @@ object WandboxService {
     const val COMPILERS_URL = "https://wandbox.org/api/list.json"
     const val EXECUTE_URL = "https://wandbox.org/api/compile.json"
 
+    fun fetchCompilers(): List<WandboxCompiler> {
+        val connection = (URL(COMPILERS_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) throw IllegalStateException("Online compiler catalog returned HTTP $status.")
+            return parseCompilers(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun parseCompilers(body: String): List<WandboxCompiler> {
         val json = JSONArray(body)
         return buildList {
