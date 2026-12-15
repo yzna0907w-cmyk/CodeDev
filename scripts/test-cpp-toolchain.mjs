@@ -9,7 +9,7 @@ const progress = ({ doneLength, totalLength }) => {
 };
 
 console.log('Preparing pinned YoWASP Clang runtime…');
-await runClang(undefined, undefined, { fetchProgress: progress });
+await runClang();
 console.log('\\nCompiling C smoke test…');
 
 async function compileAndRun({ driver, file, source, output, flags = [] }) {
