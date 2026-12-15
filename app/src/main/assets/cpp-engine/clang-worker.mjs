@@ -166,7 +166,7 @@ async function run(data) {
   if (language === 'cpp') flags.push('-fno-exceptions');
   const includeDirs = [...new Set(Object.keys(files).map(path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.'))];
   includeDirs.forEach(path => flags.push('-I', path));
-  const args = [...flags, ...sources, '-o', 'codedev-program.wasm'];
+  const args = [...flags, ...(language === 'c' ? ['-lm'] : []), ...sources, '-o', 'codedev-program.wasm'];
 
   if (!clangRuntime) {
     self.postMessage({ type: 'status', status: 'loading' });
