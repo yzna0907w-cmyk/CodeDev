@@ -82,20 +82,11 @@ object WandboxService {
         compiler: WandboxCompiler,
         source: String,
         stdin: String = "",
+        projectFiles: Map<String, String> = emptyMap(),
+        entryPath: String = "",
         timeoutMs: Int = 45_000
     ): WandboxExecution {
-        require(source.isNotBlank()) { "The active source file is empty." }
-        require(source.length <= 500_000) { "The active source file exceeds the 500 KB online limit." }
-        require(stdin.length <= 20_000) { "Program input exceeds the 20 KB limit." }
-        require(compiler.name.matches(Regex("[A-Za-z0-9._+-]{1,120}"))) {
-            "Invalid online compiler identifier."
-        }
-
-        val payload = JSONObject()
-            .put("compiler", compiler.name)
-            .put("code", source)
-            .put("stdin", stdin)
-            .put("save", false)
+        val payload = buildPayload(compiler, source, stdin, projectFiles, entryPath)
         val connection = (URL(EXECUTE_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
@@ -119,7 +110,7 @@ object WandboxService {
                 val error = response.optString("compiler_error")
                 if (normal.isNotBlank()) append(normal.trimEnd())
                 if (error.isNotBlank()) {
-                    if (isNotEmpty()) append("\n")
+                    if (isNotEmpty()) append("\\n")
                     append(error.trimEnd())
                 }
             }
@@ -128,7 +119,7 @@ object WandboxService {
                 val error = response.optString("program_error")
                 if (normal.isNotBlank()) append(normal.trimEnd())
                 if (error.isNotBlank()) {
-                    if (isNotEmpty()) append("\n")
+                    if (isNotEmpty()) append("\\n")
                     append(error.trimEnd())
                 }
             }
@@ -137,16 +128,16 @@ object WandboxService {
             val signal = response.optString("signal").takeIf { it.isNotBlank() && it != "null" }
             val output = buildString {
                 if (compilerOut.isNotBlank()) {
-                    append("COMPILER\n")
+                    append("COMPILER\\n")
                     append(compilerOut)
                 }
                 if (programOut.isNotBlank()) {
-                    if (isNotEmpty()) append("\n\n")
-                    append("PROGRAM\n")
+                    if (isNotEmpty()) append("\\n\\n")
+                    append("PROGRAM\\n")
                     append(programOut)
                 }
                 if (signal != null) {
-                    if (isNotEmpty()) append("\n\n")
+                    if (isNotEmpty()) append("\\n\\n")
                     append("Signal: ")
                     append(signal)
                 }
@@ -161,5 +152,47 @@ object WandboxService {
         } finally {
             connection.disconnect()
         }
+    }
+
+    internal fun buildPayload(
+        compiler: WandboxCompiler,
+        source: String,
+        stdin: String,
+        projectFiles: Map<String, String>,
+        entryPath: String
+    ): JSONObject {
+        require(source.isNotBlank()) { "The active source file is empty." }
+        require(source.length <= 500_000) { "The active source file exceeds the 500 KB online limit." }
+        require(stdin.length <= 20_000) { "Program input exceeds the 20 KB limit." }
+        require(compiler.name.matches(Regex("[A-Za-z0-9._+-]{1,120}"))) {
+            "Invalid online compiler identifier."
+        }
+        val files = JSONArray()
+        var totalBytes = source.toByteArray(Charsets.UTF_8).size
+        val normalizedEntry = entryPath.trim().replace('\\\\', '/')
+        val sourceExtensions = setOf(
+            "c", "h", "cc", "cpp", "cxx", "hpp", "hxx", "java", "kt", "kts",
+            "py", "rs", "go", "js", "jsx", "mjs", "ts", "tsx", "rb", "php", "cs",
+            "swift", "scala", "sh", "lua", "r", "pl", "dart"
+        )
+        projectFiles.forEach { (rawPath, content) ->
+            val path = rawPath.trim().replace('\\\\', '/')
+            if (path == normalizedEntry || path.substringAfterLast('.', "").lowercase() !in sourceExtensions) return@forEach
+            require(path.isNotBlank() && !path.startsWith('/') &&
+                path.split('/').none { it.isBlank() || it == "." || it == ".." }) {
+                "Invalid project-relative source path: $rawPath"
+            }
+            require(content.length <= 500_000) { "Source file $path exceeds the 500 KB online limit." }
+            totalBytes += content.toByteArray(Charsets.UTF_8).size
+            require(totalBytes <= 1_000_000) { "The selected project exceeds the 1 MB online upload limit." }
+            files.put(JSONObject().put("file", path).put("code", content))
+        }
+        require(files.length() < 30) { "The online runner accepts up to 30 additional source files." }
+        return JSONObject()
+            .put("compiler", compiler.name)
+            .put("code", source)
+            .put("codes", files)
+            .put("stdin", stdin)
+            .put("save", false)
     }
 }
