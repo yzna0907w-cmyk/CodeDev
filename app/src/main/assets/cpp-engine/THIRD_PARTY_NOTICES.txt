@@ -1,0 +1,14 @@
+CodeDev offline C/C++ compiler notices
+
+Compiler package:
+- @yowasp/clang 21.1.4-3, downloaded from the npm registry at first installation.
+- YoWASP Clang/LLD is distributed under the ISC license.
+- LLVM/Clang source components are Apache-2.0 WITH LLVM-exception.
+- WASI sysroot and libc++ components retain their upstream licenses.
+
+The worker and minimal WASI host in this directory are original CodeDev integration code.
+The runner is sandboxed to WebAssembly WASI Preview 1. It has no project filesystem,
+network, subprocess, or native operating-system access. C++ exceptions are disabled
+in this lightweight configuration.
+
+Compiler sources are stored in the app's private files directory and are not uploaded.
