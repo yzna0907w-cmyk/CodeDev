@@ -29,7 +29,7 @@ async function compileAndRun({ driver, file, source, output, flags = [] }) {
     returnOnExit: true
   });
   const module = await WebAssembly.compile(binary);
-  const instance = await WebAssembly.instantiate(module, wasi.wasiImport);
+  const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
   const exitCode = wasi.start(instance);
   assert.equal(exitCode, 0, `${driver} smoke program exited with ${exitCode}`);
 }
