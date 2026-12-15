@@ -955,8 +955,17 @@ private fun CodeDevApp() {
                                     compilerError = ""
                                     compilerOutput = ""
                                     try {
+                                        val sources = withContext(Dispatchers.IO) {
+                                            workspace.readAll().toMutableMap().apply { put(fileName, code) }
+                                        }
                                         val result = withContext(Dispatchers.IO) {
-                                            WandboxService.execute(compiler, code, compilerStdin)
+                                            WandboxService.execute(
+                                                compiler = compiler,
+                                                source = code,
+                                                stdin = compilerStdin,
+                                                projectFiles = sources,
+                                                entryPath = fileName
+                                            )
                                         }
                                         compilerOutput = result.output + "\n\nExit code: " + (result.exitCode?.toString() ?: "unknown")
                                         status = if (result.succeeded) "Online run completed successfully" else "Online run finished with errors"
