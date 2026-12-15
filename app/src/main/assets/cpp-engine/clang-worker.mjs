@@ -142,7 +142,7 @@ function sourceFiles(data, language) {
     : new Set(['cc', 'cpp', 'cxx']);
   const files = {};
   for (const [path, content] of Object.entries(data.files || {})) {
-    const normalized = String(path).replaceAll('\\\\', '/');
+    const normalized = String(path).replaceAll('\\', '/');
     if (!normalized || normalized.startsWith('/') || normalized.split('/').some(part => part === '..')) {
       throw new Error('Invalid project source path: ' + path);
     }
