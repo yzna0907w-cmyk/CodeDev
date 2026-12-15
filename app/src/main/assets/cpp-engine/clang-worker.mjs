@@ -157,20 +157,24 @@ function sourceFiles(data, language) {
 
 async function run(data) {
   outputLength = 0;
-  self.postMessage({ type: 'status', status: 'busy' });
+  self.postMessage({ type: 'status', status: 'preparing' });
   const language = data.language === 'c' ? 'c' : 'cpp';
   const { files, sources } = sourceFiles(data, language);
-  const driver = language === 'c' ? 'clang' : 'clang++';
   const standard = language === 'c' ? '-std=c17' : '-std=c++20';
   const flags = [standard, '-O2', '-Wall', '-fno-color-diagnostics'];
   if (language === 'cpp') flags.push('-fno-exceptions');
   const includeDirs = [...new Set(Object.keys(files).map(path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.'))];
   includeDirs.forEach(path => flags.push('-I', path));
-  const args = [...flags, ...(language === 'c' ? ['-lm'] : []), ...sources, '-o', 'codedev-program.wasm'];
+  const args = [...flags, ...sources, ...(language === 'c' ? ['-lm'] : []), '-o', 'codedev-program.wasm'];
 
   if (!clangRuntime) {
     self.postMessage({ type: 'status', status: 'loading' });
     clangRuntime = await import(CLAnG_BUNDLE_URL());
+    if (typeof clangRuntime.runClang !== 'function') {
+      throw new Error('The installed Clang package does not expose its documented runClang API.');
+    }
+    // Preload the compiler's WebAssembly resources before compiling the first project.
+    await clangRuntime.runClang();
   }
   self.postMessage({ type: 'status', status: 'compiling' });
   const diagnostics = { stdout: '', stderr: '' };
@@ -181,7 +185,7 @@ async function run(data) {
   };
   let result;
   try {
-    result = await clangRuntime.commands[driver](args, files, {
+    result = await clangRuntime.runClang(args, files, {
       stdout: collect('stdout'),
       stderr: collect('stderr'),
       decodeASCII: false,
