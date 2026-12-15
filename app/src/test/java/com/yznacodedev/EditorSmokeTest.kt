@@ -5,7 +5,7 @@ import org.junit.Test
 
 class EditorSmokeTest {
     @Test
-    fun appVersionIsInitialRelease() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
+    fun appVersionIsEarlyAccess() {
+        assertEquals("0.1.0-early-access", BuildConfig.VERSION_NAME)
     }
 }
