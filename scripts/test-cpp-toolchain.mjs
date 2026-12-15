@@ -72,7 +72,7 @@ int main(void) {
 await compileAndRun({
   label: 'C17 multi-file project and header resolution',
   driver: 'clang',
-  flags: ['-std=c17', '-O2', '-Wall', '-I.'],
+  flags: ['-std=c17', '-O2', '-Wall', '-I.', '-I', 'src', '-I', 'src/math'],
   sources: {
     'src/main.c': `#include <stdio.h>
 #include "math/helper.h"
@@ -129,7 +129,7 @@ int main() {
 await compileAndRun({
   label: 'C++20 multi-file project and header resolution',
   driver: 'clang++',
-  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.'],
+  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.', '-I', 'src', '-I', 'src/math'],
   sources: {
     'src/main.cpp': `#include <cstdio>
 #include "math/value.hpp"
@@ -174,6 +174,7 @@ try {
   compileError = error;
 }
 assert.ok(compileError instanceof clang.Exit, 'Invalid C source should fail with the Clang Exit error');
+assert.equal(compileError.code, 1, 'Invalid C source should report a compiler failure code');
 assert.ok(errorOutput.length > 0, 'Invalid C source should return compiler diagnostics');
 console.log('PASS compiler diagnostics for invalid C source');
 
