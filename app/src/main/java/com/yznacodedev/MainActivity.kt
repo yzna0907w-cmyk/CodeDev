@@ -188,7 +188,53 @@ private fun CodeDevApp() {
     var compilerOutput by remember { mutableStateOf("") }
     var compilerError by remember { mutableStateOf("") }
     var compilerBusy by remember { mutableStateOf(false) }
+    var wandboxCompilers by remember { mutableStateOf<List<WandboxCompiler>>(emptyList()) }
+    var selectedWandboxCompiler by remember { mutableStateOf<WandboxCompiler?>(null) }
+    var wandboxBusy by remember { mutableStateOf(false) }
+    var wandboxError by remember { mutableStateOf("") }
     val compilerScope = rememberCoroutineScope()
+
+    LaunchedEffect(showCompiler, language) {
+        if (showCompiler && language !in setOf(CodeLanguage.HTML, CodeLanguage.CSS, CodeLanguage.JSON, CodeLanguage.TEXT)) {
+            wandboxBusy = true
+            wandboxError = ""
+            try {
+                val available = withContext(Dispatchers.IO) { WandboxService.fetchCompilers() }
+                wandboxCompilers = available
+                val languageName = when (language) {
+                    CodeLanguage.JAVASCRIPT -> "JavaScript"
+                    CodeLanguage.TYPESCRIPT -> "TypeScript"
+                    CodeLanguage.PYTHON -> "Python"
+                    CodeLanguage.JAVA -> "Java"
+                    CodeLanguage.KOTLIN -> "Kotlin"
+                    CodeLanguage.RUST -> "Rust"
+                    CodeLanguage.GO -> "Go"
+                    CodeLanguage.C -> "C"
+                    CodeLanguage.CPP -> "C++"
+                    CodeLanguage.CSHARP -> "C#"
+                    CodeLanguage.DART -> "Dart"
+                    CodeLanguage.SQL -> "SQL"
+                    CodeLanguage.SHELL -> "Shell"
+                    CodeLanguage.RUBY -> "Ruby"
+                    CodeLanguage.PHP -> "PHP"
+                    CodeLanguage.SWIFT -> "Swift"
+                    else -> language.label
+                }
+                val matching = WandboxService.findCompilers(available, languageName)
+                selectedWandboxCompiler = matching.firstOrNull()
+                if (matching.isEmpty()) {
+                    wandboxError = "No online compiler is currently listed for ${language.label}. You can use the configured compiler server below."
+                }
+            } catch (error: Exception) {
+                wandboxError = error.message ?: "Could not connect to the online compiler catalog."
+            } finally {
+                wandboxBusy = false
+            }
+        } else {
+            selectedWandboxCompiler = null
+            wandboxError = ""
+        }
+    }
     var discordStatus by remember { mutableStateOf("Starting automatic Discord presence…") }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
@@ -814,6 +860,121 @@ private fun CodeDevApp() {
                             modifier = Modifier.background(Accent.copy(alpha = .12f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 6.dp))
                     }
                     Spacer(Modifier.height(14.dp))
+                    Text("ONLINE COMPILER", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text(
+                        "Compile and run using a remote compiler. CodeDev discovers real compiler versions live; only the active file is sent after you tap Run Online.",
+                        color = subtle, fontSize = 10.sp, lineHeight = 15.sp
+                    )
+                    if (wandboxBusy) {
+                        Spacer(Modifier.height(7.dp))
+                        Text("Connecting to Wandbox and checking compiler versions…", color = subtle, fontSize = 10.sp)
+                    }
+                    val onlineMatches = WandboxService.findCompilers(wandboxCompilers, when (language) {
+                        CodeLanguage.JAVASCRIPT -> "JavaScript"
+                        CodeLanguage.TYPESCRIPT -> "TypeScript"
+                        CodeLanguage.PYTHON -> "Python"
+                        CodeLanguage.JAVA -> "Java"
+                        CodeLanguage.KOTLIN -> "Kotlin"
+                        CodeLanguage.RUST -> "Rust"
+                        CodeLanguage.GO -> "Go"
+                        CodeLanguage.C -> "C"
+                        CodeLanguage.CPP -> "C++"
+                        CodeLanguage.CSHARP -> "C#"
+                        CodeLanguage.DART -> "Dart"
+                        CodeLanguage.SQL -> "SQL"
+                        CodeLanguage.SHELL -> "Shell"
+                        CodeLanguage.RUBY -> "Ruby"
+                        CodeLanguage.PHP -> "PHP"
+                        CodeLanguage.SWIFT -> "Swift"
+                        else -> language.label
+                    })
+                    onlineMatches.take(5).forEach { compiler ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { selectedWandboxCompiler = compiler }
+                                .padding(horizontal = 5.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedWandboxCompiler?.name == compiler.name,
+                                onClick = { selectedWandboxCompiler = compiler },
+                                colors = RadioButtonDefaults.colors(selectedColor = Accent)
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(compiler.displayName, color = foreground, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(compiler.version, color = subtle, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                    if (onlineMatches.isEmpty() && !wandboxBusy) {
+                        Text(wandboxError.ifBlank { "No matching online runtime is available for this language right now." }, color = Color(0xFFFFB454), fontSize = 10.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !wandboxBusy,
+                            onClick = {
+                                compilerScope.launch {
+                                    wandboxBusy = true
+                                    wandboxError = ""
+                                    try {
+                                        wandboxCompilers = withContext(Dispatchers.IO) { WandboxService.fetchCompilers() }
+                                        val name = when (language) {
+                                            CodeLanguage.JAVASCRIPT -> "JavaScript"
+                                            CodeLanguage.TYPESCRIPT -> "TypeScript"
+                                            CodeLanguage.PYTHON -> "Python"
+                                            CodeLanguage.JAVA -> "Java"
+                                            CodeLanguage.KOTLIN -> "Kotlin"
+                                            CodeLanguage.RUST -> "Rust"
+                                            CodeLanguage.GO -> "Go"
+                                            CodeLanguage.C -> "C"
+                                            CodeLanguage.CPP -> "C++"
+                                            CodeLanguage.CSHARP -> "C#"
+                                            CodeLanguage.DART -> "Dart"
+                                            CodeLanguage.SQL -> "SQL"
+                                            CodeLanguage.SHELL -> "Shell"
+                                            CodeLanguage.RUBY -> "Ruby"
+                                            CodeLanguage.PHP -> "PHP"
+                                            CodeLanguage.SWIFT -> "Swift"
+                                            else -> language.label
+                                        }
+                                        selectedWandboxCompiler = WandboxService.findCompilers(wandboxCompilers, name).firstOrNull()
+                                    } catch (error: Exception) {
+                                        wandboxError = error.message ?: "Could not refresh online compilers."
+                                    } finally {
+                                        wandboxBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text("Refresh versions") }
+                        Button(
+                            enabled = !compilerBusy && !wandboxBusy && selectedWandboxCompiler != null,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val compiler = selectedWandboxCompiler ?: return@Button
+                                compilerScope.launch {
+                                    compilerBusy = true
+                                    compilerError = ""
+                                    compilerOutput = ""
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            WandboxService.execute(compiler, code, compilerStdin)
+                                        }
+                                        compilerOutput = result.output + "\n\nExit code: " + (result.exitCode?.toString() ?: "unknown")
+                                        status = if (result.succeeded) "Online run completed successfully" else "Online run finished with errors"
+                                    } catch (error: Exception) {
+                                        compilerError = error.message ?: "Online execution failed."
+                                    } finally {
+                                        compilerBusy = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (compilerBusy) "Running online…" else "Run Online") }
+                    }
+                    if (wandboxError.isNotBlank() && onlineMatches.isNotEmpty()) {
+                        Text(wandboxError, color = Color(0xFFFFB454), fontSize = 10.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Divider(color = Line)
+                    Spacer(Modifier.height(12.dp))
                     if (language == CodeLanguage.PYTHON) {
                         Text("ON-DEVICE PYTHON", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                         Text(
@@ -866,14 +1027,14 @@ private fun CodeDevApp() {
                         Divider(color = Line)
                         Spacer(Modifier.height(12.dp))
                     }
-                    Text("Compiler server", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Alternative compiler endpoint (Piston-compatible)", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = compilerEndpoint,
                         onValueChange = { compilerEndpoint = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Piston-compatible HTTPS endpoint") },
-                        placeholder = { Text("https://your-compiler-host") }
+                        label = { Text("Your compiler server URL") },
+                        placeholder = { Text("https://your-own-compiler-host") }
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -1017,7 +1178,7 @@ private fun CodeDevApp() {
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("HTML, CSS and JavaScript can also run locally through the Web preview. Remote runtimes are supplied by your configured compiler server; CodeDev does not bundle every language compiler.", color = subtle, fontSize = 10.sp)
+                    Text("Offline: HTML/CSS/JavaScript preview and embedded Python. Online: supported languages through Wandbox, plus your own Piston-compatible endpoint. C/C++ offline toolchain is a separate install target and is not marked as available until the native compiler is installed.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
                     Spacer(Modifier.height(8.dp))
                     TextButton(onClick = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
                 }
