@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { WASI } from 'node:wasi';
-import { runClang } from '@yowasp/clang';
+import * as clang from '@yowasp/clang';
+import { createCodeDevWasi } from '../app/src/main/assets/cpp-engine/wasi-host.mjs';
 
 const progress = ({ doneLength, totalLength }) => {
   if (totalLength > 0) {
@@ -8,55 +8,173 @@ const progress = ({ doneLength, totalLength }) => {
   }
 };
 
-console.log('Preparing pinned YoWASP Clang runtime…');
-await runClang();
-console.log('\nCompiling C smoke test…');
+let compilerStdout = '';
+let compilerStderr = '';
+const collect = target => chunk => {
+  if (chunk) target(chunk instanceof Uint8Array ? new TextDecoder().decode(chunk) : String(chunk));
+};
 
-async function compileAndRun({ driver, file, source, output, flags = [] }) {
-  const files = await runClang(
-    [driver, ...flags, file, '-o', output],
-    { [file]: source },
-    { fetchProgress: progress, decodeASCII: false }
-  );
-  const binary = files[output];
-  assert.ok(binary instanceof Uint8Array, `${driver} did not produce ${output}`);
-
-  const wasi = new WASI({
-    version: 'preview1',
-    args: [output],
-    env: {},
-    preopens: {},
-    returnOnExit: true
+async function compileAndRun({
+  label,
+  driver,
+  flags,
+  sources,
+  outputName,
+  stdin = '',
+  expectedOutput,
+  expectedExitCode = 0
+}) {
+  compilerStdout = '';
+  compilerStderr = '';
+  const args = [driver, ...flags, ...Object.keys(sources), '-o', outputName];
+  const outputs = await clang.runClang(args, sources, {
+    stdout: collect(chunk => { compilerStdout += chunk; }),
+    stderr: collect(chunk => { compilerStderr += chunk; }),
+    fetchProgress: progress,
+    decodeASCII: false
   });
-  const module = await WebAssembly.compile(binary);
-  const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
+  const wasm = outputs[outputName];
+  assert.ok(wasm instanceof Uint8Array, `${label}: compiler did not produce ${outputName}. ${compilerStderr}`);
+
+  let programOutput = '';
+  const wasi = createCodeDevWasi({
+    stdin,
+    write(_fd, text) { programOutput += text; }
+  });
+  const module = await WebAssembly.compile(wasm);
+  const instance = await WebAssembly.instantiate(module, wasi.imports);
   const exitCode = wasi.start(instance);
-  assert.equal(exitCode, 0, `${driver} smoke program exited with ${exitCode}`);
+
+  assert.equal(exitCode, expectedExitCode, `${label}: unexpected process exit code`);
+  assert.equal(programOutput, expectedOutput, `${label}: unexpected program output`);
+  console.log(`PASS ${label}`);
 }
 
+console.log('Preparing pinned YoWASP Clang runtime…');
+await clang.runClang();
+console.log('\nRunning CodeDev WASI host smoke tests…');
+
 await compileAndRun({
+  label: 'C17 single-file compile and stdout',
   driver: 'clang',
-  file: 'smoke.c',
-  output: 'smoke-c.wasm',
-  flags: ['-std=c17', '-O2', '-Wall'],
-  source: `#include <stdio.h>
+  flags: ['-std=c17', '-O2', '-Wall', '-I.'],
+  sources: {
+    'main.c': `#include <stdio.h>
 int main(void) {
   puts("CODEDEV_C_SMOKE_OK");
   return 0;
 }`
+  },
+  outputName: 'smoke-c.wasm',
+  expectedOutput: 'CODEDEV_C_SMOKE_OK\n'
 });
-console.log('C smoke test passed.');
 
-console.log('Compiling C++ smoke test…');
 await compileAndRun({
+  label: 'C17 multi-file project and header resolution',
+  driver: 'clang',
+  flags: ['-std=c17', '-O2', '-Wall', '-I.'],
+  sources: {
+    'src/main.c': `#include <stdio.h>
+#include "math/helper.h"
+int main(void) {
+  printf("MULTI_FILE_C=%d\\n", add_values(19, 23));
+  return 0;
+}`,
+    'src/math/helper.c': `#include "helper.h"
+int add_values(int left, int right) { return left + right; }
+`,
+    'src/math/helper.h': `#ifndef CODEDEV_HELPER_H
+#define CODEDEV_HELPER_H
+int add_values(int left, int right);
+#endif
+`
+  },
+  outputName: 'multi-c.wasm',
+  expectedOutput: 'MULTI_FILE_C=42\n'
+});
+
+await compileAndRun({
+  label: 'C17 standard input and output',
+  driver: 'clang',
+  flags: ['-std=c17', '-O2', '-Wall', '-I.'],
+  sources: {
+    'stdin.c': `#include <stdio.h>
+int main(void) {
+  int value = 0;
+  if (scanf("%d", &value) != 1) return 4;
+  printf("STDIN_VALUE=%d\\n", value);
+  return 0;
+}`
+  },
+  outputName: 'stdin-c.wasm',
+  stdin: '42\n',
+  expectedOutput: 'STDIN_VALUE=42\n'
+});
+
+await compileAndRun({
+  label: 'C++20 single-file compile and stdout',
   driver: 'clang++',
-  file: 'smoke.cpp',
-  output: 'smoke-cpp.wasm',
-  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions'],
-  source: `#include <cstdio>
+  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.'],
+  sources: {
+    'main.cpp': `#include <cstdio>
 int main() {
   std::puts("CODEDEV_CPP_SMOKE_OK");
   return 0;
 }`
+  },
+  outputName: 'smoke-cpp.wasm',
+  expectedOutput: 'CODEDEV_CPP_SMOKE_OK\n'
 });
-console.log('C++ smoke test passed.');
+
+await compileAndRun({
+  label: 'C++20 multi-file project and header resolution',
+  driver: 'clang++',
+  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.'],
+  sources: {
+    'src/main.cpp': `#include <cstdio>
+#include "math/value.hpp"
+int main() {
+  std::printf("MULTI_FILE_CPP=%d\\n", answer());
+  return 0;
+}`,
+    'src/math/value.cpp': `#include "value.hpp"
+int answer() { return 42; }
+`,
+    'src/math/value.hpp': `#pragma once
+int answer();
+`
+  },
+  outputName: 'multi-cpp.wasm',
+  expectedOutput: 'MULTI_FILE_CPP=42\n'
+});
+
+await compileAndRun({
+  label: 'WASI non-zero process exit code',
+  driver: 'clang',
+  flags: ['-std=c17', '-O2', '-Wall', '-I.'],
+  sources: { 'exit.c': 'int main(void) { return 7; }' },
+  outputName: 'exit.wasm',
+  expectedOutput: '',
+  expectedExitCode: 7
+});
+
+let compileError = null;
+let errorOutput = '';
+try {
+  await clang.runClang(
+    ['clang', '-std=c17', 'broken.c', '-o', 'broken.wasm'],
+    { 'broken.c': 'int main( { this is not valid C }' },
+    {
+      stdout: collect(chunk => { errorOutput += chunk; }),
+      stderr: collect(chunk => { errorOutput += chunk; }),
+      decodeASCII: false
+    }
+  );
+} catch (error) {
+  compileError = error;
+}
+assert.ok(compileError instanceof clang.Exit, 'Invalid C source should fail with the Clang Exit error');
+assert.ok(errorOutput.length > 0, 'Invalid C source should return compiler diagnostics');
+console.log('PASS compiler diagnostics for invalid C source');
+
+console.log('CODEDEV_C_CPP_WASI_SMOKE_OK');
