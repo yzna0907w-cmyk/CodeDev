@@ -8,11 +8,35 @@ const progress = ({ doneLength, totalLength }) => {
   }
 };
 
-let compilerStdout = '';
-let compilerStderr = '';
 const collect = target => chunk => {
   if (chunk) target(chunk instanceof Uint8Array ? new TextDecoder().decode(chunk) : String(chunk));
 };
+
+async function runCompiler(args, files, label) {
+  let stdout = '';
+  let stderr = '';
+  const outputs = await clang.runClang(args, files, {
+    stdout: collect(chunk => { stdout += chunk; }),
+    stderr: collect(chunk => { stderr += chunk; }),
+    fetchProgress: progress,
+    decodeASCII: false
+  });
+  return { outputs, stdout, stderr, label };
+}
+
+async function executeWasm(wasm, { stdin = '', expectedOutput, expectedExitCode = 0, label }) {
+  let programOutput = '';
+  const wasi = createCodeDevWasi({
+    stdin,
+    write(_fd, text) { programOutput += text; }
+  });
+  const module = await WebAssembly.compile(wasm);
+  const instance = await WebAssembly.instantiate(module, wasi.imports);
+  const exitCode = wasi.start(instance);
+  assert.equal(exitCode, expectedExitCode, `${label}: unexpected process exit code`);
+  assert.equal(programOutput, expectedOutput, `${label}: unexpected program output`);
+  console.log(`PASS ${label}`);
+}
 
 async function compileAndRun({
   label,
@@ -24,30 +48,46 @@ async function compileAndRun({
   expectedOutput,
   expectedExitCode = 0
 }) {
-  compilerStdout = '';
-  compilerStderr = '';
-  const args = [driver, ...flags, ...Object.keys(sources), '-o', outputName];
-  const outputs = await clang.runClang(args, sources, {
-    stdout: collect(chunk => { compilerStdout += chunk; }),
-    stderr: collect(chunk => { compilerStderr += chunk; }),
-    fetchProgress: progress,
-    decodeASCII: false
-  });
+  const { outputs, stderr } = await runCompiler(
+    [driver, ...flags, ...Object.keys(sources), '-o', outputName],
+    sources,
+    label
+  );
   const wasm = outputs[outputName];
-  assert.ok(wasm instanceof Uint8Array, `${label}: compiler did not produce ${outputName}. ${compilerStderr}`);
+  assert.ok(wasm instanceof Uint8Array, `${label}: compiler did not produce ${outputName}. ${stderr}`);
+  await executeWasm(wasm, { stdin, expectedOutput, expectedExitCode, label });
+}
 
-  let programOutput = '';
-  const wasi = createCodeDevWasi({
-    stdin,
-    write(_fd, text) { programOutput += text; }
-  });
-  const module = await WebAssembly.compile(wasm);
-  const instance = await WebAssembly.instantiate(module, wasi.imports);
-  const exitCode = wasi.start(instance);
+async function compileMultiFileAndRun({
+  label,
+  driver,
+  flags,
+  sources,
+  sourcePaths,
+  outputName,
+  expectedOutput
+}) {
+  const objects = {};
+  for (const [index, sourcePath] of sourcePaths.entries()) {
+    const objectName = `codedev-object-${index}.o`;
+    const { outputs, stderr } = await runCompiler(
+      [driver, ...flags, '-c', sourcePath, '-o', objectName],
+      sources,
+      `${label} compile ${sourcePath}`
+    );
+    assert.ok(outputs[objectName] instanceof Uint8Array,
+      `${label}: failed to compile ${sourcePath}. ${stderr}`);
+    objects[objectName] = outputs[objectName];
+  }
 
-  assert.equal(exitCode, expectedExitCode, `${label}: unexpected process exit code`);
-  assert.equal(programOutput, expectedOutput, `${label}: unexpected program output`);
-  console.log(`PASS ${label}`);
+  const linkFiles = { ...sources, ...objects };
+  const linkArgs = [driver, ...Object.keys(objects)];
+  if (driver === 'clang') linkArgs.push('-lm');
+  linkArgs.push('-o', outputName);
+  const { outputs, stderr } = await runCompiler(linkArgs, linkFiles, `${label} link`);
+  const wasm = outputs[outputName];
+  assert.ok(wasm instanceof Uint8Array, `${label}: linker did not produce ${outputName}. ${stderr}`);
+  await executeWasm(wasm, { expectedOutput, label });
 }
 
 console.log('Preparing pinned YoWASP Clang runtime…');
@@ -69,10 +109,11 @@ int main(void) {
   expectedOutput: 'CODEDEV_C_SMOKE_OK\n'
 });
 
-await compileAndRun({
+await compileMultiFileAndRun({
   label: 'C17 multi-file project and header resolution',
   driver: 'clang',
   flags: ['-std=c17', '-O2', '-Wall', '-I.', '-I', 'src', '-I', 'src/math'],
+  sourcePaths: ['src/main.c', 'src/math/helper.c'],
   sources: {
     'src/main.c': `#include <stdio.h>
 #include "math/helper.h"
@@ -126,10 +167,11 @@ int main() {
   expectedOutput: 'CODEDEV_CPP_SMOKE_OK\n'
 });
 
-await compileAndRun({
+await compileMultiFileAndRun({
   label: 'C++20 multi-file project and header resolution',
   driver: 'clang++',
   flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.', '-I', 'src', '-I', 'src/math'],
+  sourcePaths: ['src/main.cpp', 'src/math/value.cpp'],
   sources: {
     'src/main.cpp': `#include <cstdio>
 #include "math/value.hpp"
