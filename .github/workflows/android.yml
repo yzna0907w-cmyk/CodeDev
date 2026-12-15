@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: codedev-android-${{ github.ref }}
@@ -90,3 +90,31 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish_early_access:
+    name: Publish CodeDev Early Access
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout verified source
+        uses: actions/checkout@v4
+      - name: Download verified debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: CodeDev-debug-test-apk
+          path: release
+      - name: Publish one-time Early Access prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v0.1.0-early-access"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Early Access release already exists; leaving it unchanged."
+            exit 0
+          fi
+          gh release create "$TAG" "release/app-debug.apk" \
+            --target "$GITHUB_SHA" \
+            --title "CodeDev 0.1.0 — Early Access" \
+            --prerelease \
+            --notes-file docs/EARLY_ACCESS.md
