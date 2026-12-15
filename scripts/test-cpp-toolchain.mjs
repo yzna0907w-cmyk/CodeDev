@@ -115,16 +115,16 @@ await compileMultiFileAndRun({
   flags: ['-std=c17', '-O2', '-Wall', '-I.'],
   sourcePaths: ['main.c', 'helper.c'],
   sources: {
-    'src/main.c': `#include <stdio.h>
-#include "math/helper.h"
+    'main.c': `#include <stdio.h>
+#include "helper.h"
 int main(void) {
   printf("MULTI_FILE_C=%d\\n", add_values(19, 23));
   return 0;
 }`,
-    'src/math/helper.c': `#include "helper.h"
+    'helper.c': `#include "helper.h"
 int add_values(int left, int right) { return left + right; }
 `,
-    'src/math/helper.h': `#ifndef CODEDEV_HELPER_H
+    'helper.h': `#ifndef CODEDEV_HELPER_H
 #define CODEDEV_HELPER_H
 int add_values(int left, int right);
 #endif
@@ -173,16 +173,16 @@ await compileMultiFileAndRun({
   flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.'],
   sourcePaths: ['main.cpp', 'value.cpp'],
   sources: {
-    'src/main.cpp': `#include <cstdio>
-#include "math/value.hpp"
+    'main.cpp': `#include <cstdio>
+#include "value.hpp"
 int main() {
   std::printf("MULTI_FILE_CPP=%d\\n", answer());
   return 0;
 }`,
-    'src/math/value.cpp': `#include "value.hpp"
+    'value.cpp': `#include "value.hpp"
 int answer() { return 42; }
 `,
-    'src/math/value.hpp': `#pragma once
+    'value.hpp': `#pragma once
 int answer();
 `
   },
