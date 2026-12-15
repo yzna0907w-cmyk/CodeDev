@@ -42,6 +42,39 @@ class WandboxServiceTest {
     }
 
     @Test
+    fun buildsPayloadWithProjectHeadersAndOtherSources() {
+        val compiler = WandboxCompiler("gcc-head", "C++", "17", "GCC")
+        val payload = WandboxService.buildPayload(
+            compiler = compiler,
+            source = "#include \"helper.hpp\"\\nint main() { return answer(); }",
+            stdin = "input",
+            projectFiles = mapOf(
+                "main.cpp" to "ignored duplicate entry",
+                "include/helper.hpp" to "inline int answer() { return 0; }",
+                "src/helper.cpp" to "int helper() { return 1; }",
+                "notes.txt" to "not source"
+            ),
+            entryPath = "main.cpp"
+        )
+        assertEquals("gcc-head", payload.getString("compiler"))
+        assertEquals("input", payload.getString("stdin"))
+        val codes = payload.getJSONArray("codes")
+        assertEquals(2, codes.length())
+        assertEquals("include/helper.hpp", codes.getJSONObject(0).getString("file"))
+        assertEquals("src/helper.cpp", codes.getJSONObject(1).getString("file"))
+    }
+
+    @Test
+    fun rejectsTraversalInProjectSourcePaths() {
+        val compiler = WandboxCompiler("gcc-head", "C++", "17", "GCC")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            WandboxService.buildPayload(
+                compiler, "int main() {}", "", mapOf("../outside.hpp" to "bad"), "main.cpp"
+            )
+        }
+    }
+
+    @Test
     fun ignoresMalformedCatalogEntries() {
         val compilers = WandboxService.parseCompilers(
             """[{"name":"","language":"Rust"},{"name":"ok","language":"Rust"}]"""
