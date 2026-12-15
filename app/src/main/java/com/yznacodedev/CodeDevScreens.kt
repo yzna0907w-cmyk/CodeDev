@@ -152,6 +152,6 @@ fun CodeDevLanguagesScreen(
             TextButton(onClick = onOpenRunner) { Text("Configure compiler endpoint") }
         }
         if (message.isNotBlank()) Text(message, color = accent, fontSize = 11.sp, lineHeight = 16.sp)
-        Text("React's UMD runtime is included; JSX/TSX transpilation is not bundled. Three.js is available as a local script for WebGL scenes.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
+        Text("TypeScript and TSX preview use the installed TypeScript compiler. React JSX uses Babel Standalone plus React/ReactDOM. Three.js is available as a local script for WebGL scenes. Browser libraries are project dependencies, not native Android compilers.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
     }
 }

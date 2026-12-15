@@ -2,43 +2,38 @@ package com.yznacodedev
 
 /** Builds a self-contained WebView preview from the current project files. */
 object WebPreviewBuilder {
-    /**
-     * Preview the selected web file in the real project page when an HTML entry exists.
-     * Selecting a CSS or JS file applies that in-memory editor content to the page,
-     * even when the file is not linked from the HTML yet.
-     */
     fun buildProjectPreview(selectedPath: String, files: Map<String, String>): String {
         val selected = normalize(selectedPath)
         val extension = selected.substringAfterLast('.', "").lowercase()
-        val htmlEntry = if (extension in setOf("html", "htm")) {
-            selected
-        } else {
-            files.keys
-                .filter { it.substringAfterLast('.', "").lowercase() in setOf("html", "htm") }
-                .sortedWith(compareBy<String> { if (it.equals("index.html", true)) 0 else 1 }.thenBy { it })
-                .firstOrNull()
-        } ?: return build(selectedPath, files)
+        val htmlEntry = if (extension in setOf("html", "htm")) selected else files.keys
+            .filter { it.substringAfterLast('.', "").lowercase() in setOf("html", "htm") }
+            .sortedWith(compareBy<String> { if (it.equals("index.html", true)) 0 else 1 }.thenBy { it })
+            .firstOrNull() ?: return build(selectedPath, files)
 
         val source = files[htmlEntry].orEmpty()
         var html = bundleHtml(htmlEntry, source, files)
         if (selected != htmlEntry) {
             when (extension) {
                 "css" -> {
-                    val alreadyLinked = Regex("""(?is)<link\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>""")
-                        .findAll(source)
-                        .any { resolveReference(htmlEntry, it.groupValues[1]) == selected }
-                    if (!alreadyLinked) {
-                        val style = "<style>\n" + escapeStyle(files[selected].orEmpty()) + "\n</style>"
-                        html = injectBefore(html, Regex("(?i)</head>"), style)
-                    }
+                    val linked = Regex("""(?is)<link\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>""")
+                        .findAll(source).any { resolveReference(htmlEntry, it.groupValues[1]) == selected }
+                    if (!linked) html = injectBefore(html, Regex("(?i)</head>"),
+                        "<style>\n" + escapeStyle(files[selected].orEmpty()) + "\n</style>")
                 }
-                "js", "mjs" -> {
-                    val alreadyLinked = Regex("""(?is)<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["'][^>]*>\s*</script>""")
-                        .findAll(source)
-                        .any { resolveReference(htmlEntry, it.groupValues[2]) == selected }
-                    if (!alreadyLinked) {
-                        val type = if (extension == "mjs") """ type="module"""" else ""
-                        val script = "<script$type>\n" + escapeScript(files[selected].orEmpty()) + "\n</script>"
+                "js", "mjs", "ts", "tsx", "jsx" -> {
+                    val linked = Regex("""(?is)<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["'][^>]*>\s*</script>""")
+                        .findAll(source).any { resolveReference(htmlEntry, it.groupValues[2]) == selected }
+                    if (!linked) {
+                        val script = when (extension) {
+                            "ts", "tsx" -> files["vendor/typescript-5.7.3.js"]?.let {
+                                typescriptScript(files[selected].orEmpty(), it, files, extension == "tsx")
+                            } ?: "<pre>Install TypeScript Compiler from Languages & libraries to preview .ts/.tsx.</pre>"
+                            "jsx" -> babelScript(files[selected].orEmpty(), files)
+                            else -> {
+                                val type = if (extension == "mjs") """ type="module"""" else ""
+                                "<script$type>\n" + escapeScript(files[selected].orEmpty()) + "\n</script>"
+                            }
+                        }
                         html = injectBefore(html, Regex("(?i)</body>"), script)
                     }
                 }
@@ -57,14 +52,17 @@ object WebPreviewBuilder {
         val source = files[entry].orEmpty()
         val extension = entry.substringAfterLast('.', "").lowercase()
         val html = when (extension) {
-            "css" -> (
-                """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>""" +
-                    escapeStyle(source) +
-                    """</style></head><body><main class="codedev-sample"><h1>CSS preview</h1><p>This page is styled by the current stylesheet.</p><button>Example button</button></main></body></html>"""
-                )
+            "css" -> """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>""" +
+                escapeStyle(source) + """</style></head><body><main class="codedev-sample"><h1>CSS preview</h1><p>This page is styled by the current stylesheet.</p><button>Example button</button></main></body></html>"""
             "js", "mjs" -> javascriptPage(source)
+            "ts", "tsx" -> {
+                val runtime = files["vendor/typescript-5.7.3.js"]
+                if (runtime == null) missingRuntimePage("TypeScript Compiler", ".ts/.tsx")
+                else typescriptPage(source, runtime, files, extension == "tsx")
+            }
+            "jsx" -> babelPage(source, files)
             "html", "htm" -> bundleHtml(entry, source, files)
-            else -> """<!doctype html><html><body style="font:14px system-ui;padding:24px"><h2>Preview unavailable</h2><p>Run an HTML, CSS or JavaScript file.</p></body></html>"""
+            else -> """<!doctype html><html><body style="font:14px system-ui;padding:24px"><h2>Preview unavailable</h2><p>Run an HTML, CSS, JavaScript, TypeScript or JSX file.</p></body></html>"""
         }
         return addConsole(html)
     }
@@ -74,24 +72,109 @@ object WebPreviewBuilder {
         var html = linkPattern.replace(source) { match ->
             val target = resolveReference(entry, match.groupValues[1])
             val css = target?.let(files::get)
-            if (target != null && target.substringAfterLast('.', "").equals("css", true) && css != null) {
+            if (target != null && target.substringAfterLast('.', "").equals("css", true) && css != null)
                 "<style>\n" + escapeStyle(css) + "\n</style>"
-            } else match.value
+            else match.value
         }
 
         val scriptPattern = Regex("""(?is)<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["'][^>]*>\s*</script>""")
         html = scriptPattern.replace(html) { match ->
             val target = resolveReference(entry, match.groupValues[2])
             val script = target?.let(files::get)
-            if (target != null && target.substringAfterLast('.', "").lowercase() in setOf("js", "mjs") && script != null) {
-                val module = target.endsWith(".mjs", true) ||
-                    Regex("""(?i)\btype\s*=\s*["']module["']""").containsMatchIn(match.groupValues[1])
-                val type = if (module) """ type="module"""" else ""
-                "<script$type>\n" + escapeScript(script) + "\n</script>"
-            } else match.value
+            val extension = target?.substringAfterLast('.', "")?.lowercase()
+            when {
+                target == null || script == null -> match.value
+                extension == "js" || extension == "mjs" -> {
+                    val module = target.endsWith(".mjs", true) ||
+                        Regex("""(?i)\btype\s*=\s*["']module["']""").containsMatchIn(match.groupValues[1])
+                    val type = if (module) """ type="module"""" else ""
+                    "<script$type>\n" + escapeScript(script) + "\n</script>"
+                }
+                extension == "ts" || extension == "tsx" -> {
+                    val runtime = files["vendor/typescript-5.7.3.js"]
+                    if (runtime == null) "<pre>Install TypeScript Compiler to run " + target.substringAfterLast('/') + "</pre>"
+                    else typescriptScript(script, runtime, files, extension == "tsx")
+                }
+                extension == "jsx" -> babelScript(script, files)
+                else -> match.value
+            }
         }
         return html
     }
+
+    private fun typescriptPage(source: String, runtime: String, files: Map<String, String>, jsx: Boolean): String =
+        """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>TypeScript preview</title></head>
+<body style="font:14px system-ui;padding:20px;background:#101820;color:#edf4f7"><h2>TypeScript preview</h2><div id="root"></div>""" +
+            typescriptScript(source, runtime, files, jsx) + "</body></html>"
+
+    private fun typescriptScript(source: String, runtime: String, files: Map<String, String>, jsx: Boolean): String {
+        val react = if (jsx) {
+            val reactRuntime = files["vendor/react-18.3.1.production.min.js"]
+            val domRuntime = files["vendor/react-dom-18.3.1.production.min.js"]
+            if (reactRuntime == null || domRuntime == null)
+                return "<pre>Install React + ReactDOM to preview TSX/React components.</pre>"
+            "<script>\n" + escapeScript(reactRuntime) + "\n</script>\n<script>\n" +
+                escapeScript(domRuntime) + "\n</script>"
+        } else ""
+        val bootstrap = """
+(function(){
+  var source = SOURCE_LITERAL;
+  var output = ts.transpile(source, {
+    target: ts.ScriptTarget.ES2020,
+    module: ts.ModuleKind.CommonJS,
+    jsx: ts.JsxEmit.React,
+    esModuleInterop: true
+  });
+  var module = { exports: {} };
+  var exports = module.exports;
+  var require = function(name) {
+    if (name === "react") return window.React;
+    if (name === "react-dom") return window.ReactDOM;
+    if (name === "react-dom/client") return { createRoot: window.ReactDOM.createRoot.bind(window.ReactDOM) };
+    throw new Error("Module not available in this preview: " + name);
+  };
+  new Function("exports", "require", "module", output)(exports, require, module);
+})();
+""".replace("SOURCE_LITERAL", quoteJavaScript(source))
+        return "<script>\n" + escapeScript(runtime) + "\n</script>\n" + react +
+            "\n<script>\n" + bootstrap + "\n</script>"
+    }
+
+    private fun babelPage(source: String, files: Map<String, String>): String =
+        """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>React / JSX preview</title></head>
+<body style="font:14px system-ui;padding:20px;background:#101820;color:#edf4f7"><h2>React / JSX preview</h2><div id="root"></div>""" +
+            babelScript(source, files) + "</body></html>"
+
+    private fun babelScript(source: String, files: Map<String, String>): String {
+        val babel = files["vendor/babel-7.26.4.min.js"]
+            ?: return "<pre>Install Babel Standalone from Languages & libraries to preview .jsx files.</pre>"
+        val react = files["vendor/react-18.3.1.production.min.js"]
+        val dom = files["vendor/react-dom-18.3.1.production.min.js"]
+        if (react == null || dom == null) return "<pre>Install React + ReactDOM to preview .jsx files.</pre>"
+        val bootstrap = """
+(function(){
+  var source = SOURCE_LITERAL;
+  var output = Babel.transform(source, { presets: ["env", "react"] }).code;
+  var module = { exports: {} };
+  var exports = module.exports;
+  var require = function(name) {
+    if (name === "react") return window.React;
+    if (name === "react-dom") return window.ReactDOM;
+    if (name === "react-dom/client") return { createRoot: window.ReactDOM.createRoot.bind(window.ReactDOM) };
+    throw new Error("Module not available in this preview: " + name);
+  };
+  new Function("exports", "require", "module", output)(exports, require, module);
+})();
+""".replace("SOURCE_LITERAL", JSONObject.quote(source))
+        return "<script>\n" + escapeScript(react) + "\n</script>\n<script>\n" +
+            escapeScript(dom) + "\n</script>\n<script>\n" + escapeScript(babel) +
+            "\n</script>\n<script>\n" + bootstrap + "\n</script>"
+    }
+
+    private fun missingRuntimePage(name: String, extension: String): String =
+        """<!doctype html><html><body style="font:14px system-ui;padding:24px"><h2>""" + name +
+            " not installed</h2><p>Install " + name + " from Languages & libraries, then preview " +
+            extension + " files again.</p></body></html>"
 
     private fun javascriptPage(source: String): String =
         """<!doctype html>
@@ -161,6 +244,27 @@ object WebPreviewBuilder {
             }
         }
         return parts.joinToString("/")
+    }
+
+
+    private fun quoteJavaScript(value: String): String = buildString {
+        append('"')
+        value.forEach { character ->
+            when (character) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '<' -> append("\\u003c")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\u2028' -> append("\\u2028")
+                '\u2029' -> append("\\u2029")
+                else -> if (character.code < 0x20) append("\\u%04x".format(character.code)) else append(character)
+            }
+        }
+        append('"')
     }
 
     private fun escapeStyle(source: String): String = source.replace(Regex("(?i)</style"), "<\\/style")

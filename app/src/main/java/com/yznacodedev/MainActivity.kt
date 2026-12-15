@@ -72,13 +72,28 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiscordPresenceBridge.initialize(this)
-        discordHandler.post(discordCallbackLoop)
         setContent { CodeDevApp() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        discordHandler.removeCallbacks(discordCallbackLoop)
+        discordHandler.post(discordCallbackLoop)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        runCatching { DiscordPresenceBridge.replayLastPresence() }
+    }
+
+    override fun onStop() {
+        discordHandler.removeCallbacks(discordCallbackLoop)
+        super.onStop()
     }
 
     override fun onDestroy() {
         discordHandler.removeCallbacks(discordCallbackLoop)
-        if (!isChangingConfigurations) {
+        if (isFinishing && !isChangingConfigurations) {
             runCatching {
                 DiscordPresenceBridge.clearPresence()
                 DiscordPresenceBridge.runCallbacks()
@@ -93,7 +108,8 @@ private enum class CodeLanguage(val label: String, val extension: String) {
     HTML("HTML", "html"), CSS("CSS", "css"), JAVASCRIPT("JavaScript", "js"),
     TYPESCRIPT("TypeScript", "ts"), PYTHON("Python", "py"), JAVA("Java", "java"),
     KOTLIN("Kotlin", "kt"), RUST("Rust", "rs"), GO("Go", "go"),
-    CPP("C++", "cpp"), C("C", "c"), JSON("JSON", "json"), SQL("SQL", "sql"),
+    CPP("C++", "cpp"), C("C", "c"), CSHARP("C#", "cs"), DART("Dart", "dart"),
+    JSON("JSON", "json"), SQL("SQL", "sql"),
     SHELL("Shell", "sh"), RUBY("Ruby", "rb"), PHP("PHP", "php"), SWIFT("Swift", "swift"),
     TEXT("Text", "txt");
 
@@ -110,6 +126,8 @@ private enum class CodeLanguage(val label: String, val extension: String) {
             "go" -> GO
             "c", "h" -> C
             "cc", "cpp", "cxx", "hpp", "hxx" -> CPP
+            "cs", "csharp" -> CSHARP
+            "dart" -> DART
             "json" -> JSON
             "sql" -> SQL
             "sh", "bash" -> SHELL
@@ -160,8 +178,7 @@ private fun CodeDevApp() {
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
     var activeDestination by remember { mutableStateOf("Editor") }
-    var editorPresenceActive by remember { mutableStateOf(false) }
-    var editorActivityVersion by remember { mutableStateOf(0) }
+    var editorPresenceActive by remember { mutableStateOf(true) }
     var compilerEndpoint by remember { mutableStateOf("") }
     var compilerToken by remember { mutableStateOf("") }
     var compilerRuntimes by remember { mutableStateOf<List<CompilerRuntime>>(emptyList()) }
@@ -215,17 +232,10 @@ private fun CodeDevApp() {
 
     fun markEditorActive() {
         editorPresenceActive = true
-        editorActivityVersion++
     }
 
-    LaunchedEffect(editorActivityVersion, activeDestination) {
-        if (activeDestination != "Editor") {
-            editorPresenceActive = false
-            return@LaunchedEffect
-        }
-        if (editorActivityVersion == 0) return@LaunchedEffect
-        delay(120_000)
-        editorPresenceActive = false
+    LaunchedEffect(activeDestination) {
+        editorPresenceActive = activeDestination == "Editor"
     }
 
     fun updateEditor(next: androidx.compose.ui.text.input.TextFieldValue) {
@@ -1014,20 +1024,45 @@ private fun CodeDevApp() {
         val cursorLine = editor.text
             .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
             .count { it == '\n' } + 1
-        LaunchedEffect(fileName, language, cursorLine, activeDestination, editorPresenceActive) {
-            delay(650)
-            val isEditing = editorPresenceActive && activeDestination == "Editor" && language != CodeLanguage.TEXT
-            val languageAsset = if (isEditing) DiscordLanguageAssets.keyFor(language.name) else null
-            val largeAsset = languageAsset.orEmpty()
-            val details = if (isEditing) "Editing " + fileName.take(120) else "Code workspace"
-            val presenceState = if (isEditing) language.label + " • Line " + cursorLine else "Your coding workspace"
+        LaunchedEffect(
+            fileName, language, cursorLine, activeDestination, editorPresenceActive,
+            projectFiles.size, showPreview, showCompiler, compilerBusy, extractingArchive, compilerRuntimes.size
+        ) {
+            delay(450)
+            val editing = editorPresenceActive && activeDestination == "Editor" &&
+                !showPreview && !showCompiler && language != CodeLanguage.TEXT
+            val languageAsset = if (editing) DiscordLanguageAssets.keyFor(language.name) else null
+            val largeAsset = languageAsset ?: "codedev"
+            val details = when {
+                editing -> "Editing " + fileName.takeLast(108)
+                showPreview -> "Previewing web project"
+                showCompiler && compilerBusy -> "Running a project"
+                showCompiler -> "Code runner"
+                activeDestination == "Files" -> "Browsing project files"
+                activeDestination == "Tools" -> "Using project tools"
+                activeDestination == "Languages" -> "Managing languages"
+                activeDestination == "Settings" -> "Customizing workspace"
+                else -> "Code workspace"
+            }
+            val presenceState = when {
+                editing -> language.label + " • Line " + cursorLine
+                showPreview -> "HTML · CSS · JavaScript preview"
+                showCompiler && compilerBusy -> "Compiling and running"
+                showCompiler -> "Local and remote runtimes"
+                activeDestination == "Files" -> projectFiles.size.toString() + " project files"
+                activeDestination == "Tools" && extractingArchive -> "Extracting project archive"
+                activeDestination == "Tools" -> "Project utilities"
+                activeDestination == "Languages" -> projectFiles.count { it.startsWith("vendor/") }.toString() + " library files installed"
+                activeDestination == "Settings" -> "Editor preferences"
+                else -> "Ready to build"
+            }
             runCatching {
                 DiscordPresenceBridge.updatePresence(
-                    details, presenceState.take(128), largeAsset,
-                    if (languageAsset != null) language.label else "",
+                    details.take(128), presenceState.take(128), largeAsset,
+                    if (languageAsset != null) language.label else "CodeDev",
                     if (languageAsset != null) "codedev" else ""
                 )
-                discordStatus = "Automatic · " + presenceState
+                discordStatus = "Automatic · " + details + " · " + presenceState
             }.onFailure {
                 discordStatus = "Presence unavailable: " + (it.localizedMessage ?: "unknown error")
             }

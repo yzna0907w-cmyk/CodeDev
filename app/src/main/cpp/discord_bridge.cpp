@@ -32,8 +32,8 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeInitialize(JNIEnv*, jobject) {
 
     gClient = std::make_unique<discordpp::Client>();
     gClient->SetApplicationId(kApplicationId);
-    gSessionStart = std::time(nullptr);
-    gLastStatus = "Discord SDK initialized for direct Rich Presence RPC";
+    if (gSessionStart == 0) gSessionStart = std::time(nullptr);
+    gLastStatus = "Discord SDK initialized; session timer is stable across activity updates";
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -25,4 +25,60 @@ class WebPreviewBuilderTest {
         assertTrue(html.contains("console.log('hello');"))
         assertTrue(html.contains("JavaScript is running"))
     }
+    @Test
+    fun typescriptPreviewRequiresAndUsesDownloadedCompiler() {
+        val missing = WebPreviewBuilder.build("main.ts", mapOf("main.ts" to "const answer: number = 42;"))
+        assertTrue(missing.contains("TypeScript Compiler not installed"))
+        val runtime = "var ts = { ScriptTarget: { ES2020: 1 }, ModuleKind: { CommonJS: 1 }, JsxEmit: { React: 1 }, transpile: function(s) { return s; } };"
+        val html = WebPreviewBuilder.build("main.ts", mapOf(
+            "main.ts" to "const answer: number = 42;",
+            "vendor/typescript-5.7.3.js" to runtime
+        ))
+        assertTrue(html.contains("ts.transpile"))
+        assertTrue(html.contains("const answer: number = 42;"))
+    }
+
+    @Test
+    fun tsxPreviewRequiresReactAndUsesTheLocalCompilerAndReactAssets() {
+        val source = "import React from 'react'; const App = () => <h1>Hello</h1>;"
+        val runtime = "var ts = { ScriptTarget: { ES2020: 1 }, ModuleKind: { CommonJS: 1 }, JsxEmit: { React: 1 }, transpile: function(s) { return s; } };"
+        val missingReact = WebPreviewBuilder.build("App.tsx", mapOf("App.tsx" to source, "vendor/typescript-5.7.3.js" to runtime))
+        assertTrue(missingReact.contains("Install React + ReactDOM"))
+        val html = WebPreviewBuilder.build("App.tsx", mapOf(
+            "App.tsx" to source,
+            "vendor/typescript-5.7.3.js" to runtime,
+            "vendor/react-18.3.1.production.min.js" to "window.React = {};",
+            "vendor/react-dom-18.3.1.production.min.js" to "window.ReactDOM = {};"
+        ))
+        assertTrue(html.contains("ts.transpile"))
+        assertTrue(html.contains("window.React"))
+    }
+
+    @Test
+    fun jsxPreviewUsesInstalledBabelAndReact() {
+        val source = "const App = () => <h1>Hello</h1>;"
+        val missing = WebPreviewBuilder.build("App.jsx", mapOf("App.jsx" to source))
+        assertTrue(missing.contains("Install Babel Standalone"))
+        val html = WebPreviewBuilder.build("App.jsx", mapOf(
+            "App.jsx" to source,
+            "vendor/babel-7.26.4.min.js" to "window.Babel = {};",
+            "vendor/react-18.3.1.production.min.js" to "window.React = {};",
+            "vendor/react-dom-18.3.1.production.min.js" to "window.ReactDOM = {};"
+        ))
+        assertTrue(html.contains("Babel.transform"))
+        assertTrue(html.contains("React / JSX preview"))
+    }
+
+    @Test
+    fun typescriptSourceIsSafelyQuotedInsideThePreviewScript() {
+        val runtime = "var ts = { ScriptTarget: { ES2020: 1 }, ModuleKind: { CommonJS: 1 }, JsxEmit: { React: 1 }, transpile: function(s) { return s; } };"
+        val source = """const html = "</script><script>alert(1)</script>";"""
+        val html = WebPreviewBuilder.build("main.ts", mapOf(
+            "main.ts" to source,
+            "vendor/typescript-5.7.3.js" to runtime
+        ))
+        assertTrue(html.contains("\\u003c/script>"))
+        assertTrue(!html.contains("var source = " + "\"" + source + "\";"))
+    }
+
 }

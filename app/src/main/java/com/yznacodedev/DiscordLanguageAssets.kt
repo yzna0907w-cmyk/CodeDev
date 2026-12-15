@@ -14,6 +14,8 @@ object DiscordLanguageAssets {
         "GO" -> "lang_go"
         "C" -> "lang_c"
         "CPP", "C++" -> "lang_cpp"
+        "CSHARP", "C#" -> "lang_csharp"
+        "DART" -> "lang_dart"
         "JSON" -> "lang_json"
         "SQL" -> "lang_sql"
         "SHELL" -> "lang_shell"

@@ -3,7 +3,16 @@ package com.yznacodedev
 import com.discord.socialsdk.DiscordSocialSdkInit
 
 object DiscordPresenceBridge {
+    private data class PresenceSnapshot(
+        val details: String,
+        val state: String,
+        val largeImage: String,
+        val largeText: String,
+        val smallImage: String
+    )
+
     private var loaded = false
+    @Volatile private var lastPresence: PresenceSnapshot? = null
 
     fun initialize(activity: android.app.Activity) {
         DiscordSocialSdkInit.setEngineActivity(activity)
@@ -16,10 +25,26 @@ object DiscordPresenceBridge {
 
     fun updatePresence(details: String, state: String, largeImage: String, largeText: String, smallImage: String) {
         check(loaded) { "Discord SDK is not initialized" }
-        nativeUpdatePresence(details, state, largeImage, largeText, smallImage)
+        val snapshot = PresenceSnapshot(
+            details = details.take(128),
+            state = state.take(128),
+            largeImage = largeImage,
+            largeText = largeText.take(128),
+            smallImage = smallImage
+        )
+        lastPresence = snapshot
+        nativeUpdatePresence(snapshot.details, snapshot.state, snapshot.largeImage, snapshot.largeText, snapshot.smallImage)
+    }
+
+    /** Re-applies the latest activity when Android brings CodeDev back to the foreground. */
+    fun replayLastPresence() {
+        val snapshot = lastPresence ?: return
+        if (!loaded) return
+        nativeUpdatePresence(snapshot.details, snapshot.state, snapshot.largeImage, snapshot.largeText, snapshot.smallImage)
     }
 
     fun clearPresence() {
+        lastPresence = null
         if (loaded) nativeClearPresence()
     }
 
@@ -31,6 +56,7 @@ object DiscordPresenceBridge {
         if (loaded) nativeGetStatus() else "Discord SDK is not initialized"
 
     fun shutdown() {
+        lastPresence = null
         if (loaded) nativeShutdown()
     }
 
