@@ -112,28 +112,44 @@ fun CodeDevLanguagesScreen(
             }
             Text("OPEN →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        Text("LANGUAGES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        listOf("HTML · CSS · JavaScript" to "Local WebView runtime", "Python" to "Embedded local runtime", "Rust · Go · Java · Kotlin · C · C++ · Swift · PHP · Ruby · SQL" to "Editor support; compile through configured remote runner").forEach { row ->
-            Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(11.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text(row.first, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(row.second, color = subtle, fontSize = 10.sp)
+        Text("LANGUAGE SUPPORT", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        CompilerCapabilities.all.forEach { capability ->
+            val (state, stateColor) = when (capability.mode) {
+                ExecutionMode.LOCAL -> "Runs locally" to Color(0xFF55C7A5)
+                ExecutionMode.WEB_LIBRARY -> "Install project tools" to accent
+                ExecutionMode.REMOTE_ENDPOINT -> "Compiler endpoint required" to Color(0xFFFFB454)
+                ExecutionMode.EDITOR_ONLY -> "Editor support" to subtle
+            }
+            Column(
+                Modifier.fillMaxWidth().background(surface, RoundedCornerShape(11.dp))
+                    .border(1.dp, line, RoundedCornerShape(11.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(capability.language, Modifier.weight(1f), color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(state, color = stateColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
+                Text(capability.description, color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
         Divider(color = line)
-        Text("WEB LIBRARIES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Downloads are started only when you tap Install. The files are saved inside this project and remain available offline.", color = subtle, fontSize = 11.sp, lineHeight = 17.sp)
+        Text("PROJECT LIBRARIES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Pinned browser packages download only when you tap Install. Files are stored in this project under vendor/ and work offline after download.", color = subtle, fontSize = 11.sp, lineHeight = 17.sp)
         WebLibraryInstaller.catalog.forEach { library ->
             val installed = library.files.all { it.path in installedPaths }
             Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(library.name + " · " + library.version, color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(library.name + " · " + library.version, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text(library.description, color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
-                    Text(if (installed) "Installed in vendor/" else "Source: jsDelivr · HTTPS", color = if (installed) accent else subtle, fontSize = 9.sp)
+                    Text(library.sizeLabel + " · " + if (installed) "Installed in vendor/" else "HTTPS · pinned version", color = if (installed) Color(0xFF55C7A5) else subtle, fontSize = 9.sp)
                 }
                 TextButton(enabled = !busy && !installed, onClick = { onInstall(library) }) { Text(if (installed) "Installed" else "Install") }
             }
+        }
+        Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Native compiler toolchains", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Rust, C/C++, C#, Node.js, Go, Java and similar runtimes are not small browser libraries. CodeDev discovers them from the compiler endpoint you configure; the app does not download a fake or incomplete compiler package.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
+            TextButton(onClick = onOpenRunner) { Text("Configure compiler endpoint") }
         }
         if (message.isNotBlank()) Text(message, color = accent, fontSize = 11.sp, lineHeight = 16.sp)
         Text("React's UMD runtime is included; JSX/TSX transpilation is not bundled. Three.js is available as a local script for WebGL scenes.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)

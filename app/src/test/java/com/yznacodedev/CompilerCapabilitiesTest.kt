@@ -8,19 +8,27 @@ import org.junit.Test
 
 class CompilerCapabilitiesTest {
     @Test
-    fun webLanguagesHaveRealLocalRuntimes() {
-        listOf("HTML", "CSS", "JavaScript").forEach { language ->
-            assertTrue("$language should have a local runtime", CompilerCapabilities.forLanguage(language)?.available == true)
+    fun localRuntimesAreAccuratelyIdentified() {
+        listOf("HTML", "CSS", "JavaScript", "Python").forEach { language ->
+            assertEquals(ExecutionMode.LOCAL, CompilerCapabilities.forLanguage(language)?.mode)
         }
     }
 
     @Test
-    fun nativeLanguagesAreNotReportedAsCompiled() {
-        listOf("Kotlin", "C", "C++").forEach { language ->
+    fun nativeToolchainsAreNotPretendedToBeInstalled() {
+        listOf("Rust", "C", "C++", "C#", "Node.js", "Go", "Java", "Kotlin").forEach { language ->
             val capability = CompilerCapabilities.forLanguage(language)
             assertNotNull(capability)
-            assertFalse("$language must not be advertised as compiled", capability!!.available)
+            assertEquals(ExecutionMode.REMOTE_ENDPOINT, capability!!.mode)
+            assertFalse(capability.available)
         }
+    }
+
+    @Test
+    fun webToolingIsClearlySeparatedFromNativeRuntimes() {
+        assertEquals(ExecutionMode.WEB_LIBRARY, CompilerCapabilities.forLanguage("TypeScript")?.mode)
+        assertEquals(ExecutionMode.WEB_LIBRARY, CompilerCapabilities.forLanguage("React / JSX")?.mode)
+        assertEquals(ExecutionMode.WEB_LIBRARY, CompilerCapabilities.forLanguage("Three.js")?.mode)
     }
 
     @Test
