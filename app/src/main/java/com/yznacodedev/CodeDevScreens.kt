@@ -108,7 +108,7 @@ fun CodeDevLanguagesScreen(
         Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp)).border(1.dp, line, RoundedCornerShape(13.dp)).clickable(onClick = onOpenRunner).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Code Runner", color = foreground, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("Python and web projects run locally. Supported native languages can run online through the live compiler catalog.", color = subtle, fontSize = 10.sp)
+                Text("HTML, CSS, JavaScript and Python run locally. C/C++ can add an offline compiler; supported native languages can also run online.", color = subtle, fontSize = 10.sp)
             }
             Text("OPEN →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
@@ -148,7 +148,7 @@ fun CodeDevLanguagesScreen(
         }
         Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Native compiler toolchains · offline mode", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("Rust, C/C++, C#, Node.js, Go and Java use real compiler runtimes. CodeDev now discovers supported online compiler versions live; local native toolchains are handled separately and are never shown as offline-ready until installed.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
+            Text("C and C++ have an optional on-device Clang toolchain that can be installed from Code Runner and used offline. Other native languages use the live online compiler catalog when a matching runtime exists, or a custom compiler endpoint.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
             TextButton(onClick = onOpenRunner) { Text("Configure compiler endpoint") }
         }
         if (message.isNotBlank()) Text(message, color = accent, fontSize = 11.sp, lineHeight = 16.sp)
