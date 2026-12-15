@@ -1,4 +1,4 @@
-# CodeDev 0.1.0 — Early Access
+# CodeDev 1.1.0 — Early Access
 
 **Status: experimental preview. Not a stable release.**
 
