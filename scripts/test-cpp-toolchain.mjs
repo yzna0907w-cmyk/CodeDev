@@ -4,13 +4,13 @@ import { runClang } from '@yowasp/clang';
 
 const progress = ({ doneLength, totalLength }) => {
   if (totalLength > 0) {
-    process.stdout.write(`\\rDownloading Clang runtime: ${Math.round(doneLength * 100 / totalLength)}%`);
+    process.stdout.write(`\rDownloading Clang runtime: ${Math.round(doneLength * 100 / totalLength)}%`);
   }
 };
 
 console.log('Preparing pinned YoWASP Clang runtime…');
 await runClang();
-console.log('\\nCompiling C smoke test…');
+console.log('\nCompiling C smoke test…');
 
 async function compileAndRun({ driver, file, source, output, flags = [] }) {
   const files = await runClang(
@@ -20,6 +20,7 @@ async function compileAndRun({ driver, file, source, output, flags = [] }) {
   );
   const binary = files[output];
   assert.ok(binary instanceof Uint8Array, `${driver} did not produce ${output}`);
+
   const wasi = new WASI({
     version: 'preview1',
     args: [output],
@@ -38,7 +39,11 @@ await compileAndRun({
   file: 'smoke.c',
   output: 'smoke-c.wasm',
   flags: ['-std=c17', '-O2', '-Wall'],
-  source: '#include <stdio.h>\\nint main(void) { puts("CODEDEV_C_SMOKE_OK"); return 0; }'
+  source: `#include <stdio.h>
+int main(void) {
+  puts("CODEDEV_C_SMOKE_OK");
+  return 0;
+}`
 });
 console.log('C smoke test passed.');
 
@@ -48,6 +53,10 @@ await compileAndRun({
   file: 'smoke.cpp',
   output: 'smoke-cpp.wasm',
   flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions'],
-  source: '#include <cstdio>\\nint main() { std::puts("CODEDEV_CPP_SMOKE_OK"); return 0; }'
+  source: `#include <cstdio>
+int main() {
+  std::puts("CODEDEV_CPP_SMOKE_OK");
+  return 0;
+}`
 });
 console.log('C++ smoke test passed.');
