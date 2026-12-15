@@ -110,7 +110,7 @@ object WandboxService {
                 val error = response.optString("compiler_error")
                 if (normal.isNotBlank()) append(normal.trimEnd())
                 if (error.isNotBlank()) {
-                    if (isNotEmpty()) append("\\n")
+                    if (isNotEmpty()) append("\n")
                     append(error.trimEnd())
                 }
             }
@@ -119,7 +119,7 @@ object WandboxService {
                 val error = response.optString("program_error")
                 if (normal.isNotBlank()) append(normal.trimEnd())
                 if (error.isNotBlank()) {
-                    if (isNotEmpty()) append("\\n")
+                    if (isNotEmpty()) append("\n")
                     append(error.trimEnd())
                 }
             }
@@ -128,16 +128,16 @@ object WandboxService {
             val signal = response.optString("signal").takeIf { it.isNotBlank() && it != "null" }
             val output = buildString {
                 if (compilerOut.isNotBlank()) {
-                    append("COMPILER\\n")
+                    append("COMPILER\n")
                     append(compilerOut)
                 }
                 if (programOut.isNotBlank()) {
-                    if (isNotEmpty()) append("\\n\\n")
-                    append("PROGRAM\\n")
+                    if (isNotEmpty()) append("\n\n")
+                    append("PROGRAM\n")
                     append(programOut)
                 }
                 if (signal != null) {
-                    if (isNotEmpty()) append("\\n\\n")
+                    if (isNotEmpty()) append("\n\n")
                     append("Signal: ")
                     append(signal)
                 }
@@ -169,14 +169,14 @@ object WandboxService {
         }
         val files = JSONArray()
         var totalBytes = source.toByteArray(Charsets.UTF_8).size
-        val normalizedEntry = entryPath.trim().replace('\\\\', '/')
+        val normalizedEntry = entryPath.trim().replace('\\', '/')
         val sourceExtensions = setOf(
             "c", "h", "cc", "cpp", "cxx", "hpp", "hxx", "java", "kt", "kts",
             "py", "rs", "go", "js", "jsx", "mjs", "ts", "tsx", "rb", "php", "cs",
             "swift", "scala", "sh", "lua", "r", "pl", "dart"
         )
         projectFiles.forEach { (rawPath, content) ->
-            val path = rawPath.trim().replace('\\\\', '/')
+            val path = rawPath.trim().replace('\\', '/')
             if (path == normalizedEntry || path.substringAfterLast('.', "").lowercase() !in sourceExtensions) return@forEach
             require(path.isNotBlank() && !path.startsWith('/') &&
                 path.split('/').none { it.isBlank() || it == "." || it == ".." }) {
