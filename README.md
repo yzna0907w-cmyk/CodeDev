@@ -35,6 +35,12 @@ Rich Presence is updated automatically when the user opens a source file or edit
 
 The native bridge is compiled through CMake and Android NDK using the SDK's Prefab package. CI verifies that the native library links and that the APK packages successfully. Actual presence delivery still needs to be checked on a device with the Discord Android app installed.
 
-## Development builds
+## Development builds and Early Access
+
+GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 0.1.0 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
+
+Early Access is experimental. C/C++ compilation and execution are verified in the CI Node/WASI environment, but offline installation, cached-runtime behavior, and actual app execution still need physical Android device testing. C++ exceptions are disabled in this preview. The APK is a debug build, not a production-signed Play Store package. See [Early Access limitations and installation notes](docs/EARLY_ACCESS.md).
+
+
 
 GitHub Actions runs unit tests, Android lint and a debug APK build for device testing. The APK is uploaded as a 30-day Actions artifact. This workflow does not publish a GitHub Release or create a public app release.
