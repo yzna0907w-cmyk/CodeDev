@@ -108,13 +108,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v0.1.0-early-access"
+          TAG="v1.1.0-early-access"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Early Access release already exists; leaving it unchanged."
             exit 0
           fi
           gh release create "$TAG" "release/app-debug.apk" \
             --target "$GITHUB_SHA" \
-            --title "CodeDev 0.1.0 — Early Access" \
+            --title "CodeDev 1.1.0 — Early Access" \
             --prerelease \
             --notes-file docs/EARLY_ACCESS.md
