@@ -188,6 +188,10 @@ private fun CodeDevApp() {
     var compilerOutput by remember { mutableStateOf("") }
     var compilerError by remember { mutableStateOf("") }
     var compilerBusy by remember { mutableStateOf(false) }
+    var showCppOfflineRunner by remember { mutableStateOf(false) }
+    var cppToolchainInstalled by remember { mutableStateOf(CppWasmToolchainInstaller.isInstalled(context)) }
+    var cppToolchainBusy by remember { mutableStateOf(false) }
+    var cppToolchainMessage by remember { mutableStateOf("") }
     var wandboxCompilers by remember { mutableStateOf<List<WandboxCompiler>>(emptyList()) }
     var selectedWandboxCompiler by remember { mutableStateOf<WandboxCompiler?>(null) }
     var wandboxBusy by remember { mutableStateOf(false) }
@@ -984,6 +988,53 @@ private fun CodeDevApp() {
                     Spacer(Modifier.height(12.dp))
                     Divider(color = Line)
                     Spacer(Modifier.height(12.dp))
+                    if (language == CodeLanguage.C || language == CodeLanguage.CPP) {
+                        Divider(color = Line)
+                        Text("ON-DEVICE C / C++", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text(
+                            "Optional local Clang toolchain. It downloads once into CodeDev's private storage; after installation, C and C++ compile and run on this phone without sending source code to a server.",
+                            color = subtle, fontSize = 10.sp, lineHeight = 15.sp
+                        )
+                        if (cppToolchainInstalled) {
+                            Button(
+                                enabled = !cppToolchainBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    showCompiler = false
+                                    showCppOfflineRunner = true
+                                }
+                            ) { Text("Run ${language.label} Offline") }
+                        } else {
+                            Button(
+                                enabled = !cppToolchainBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    compilerScope.launch {
+                                        cppToolchainBusy = true
+                                        cppToolchainMessage = "Downloading and installing Clang locally…"
+                                        try {
+                                            val expanded = withContext(Dispatchers.IO) {
+                                                CppWasmToolchainInstaller.install(context)
+                                            }
+                                            cppToolchainInstalled = CppWasmToolchainInstaller.isInstalled(context)
+                                            cppToolchainMessage = if (expanded == 0L) {
+                                                "Offline compiler is already installed."
+                                            } else {
+                                                "Offline compiler installed · %.1f MB unpacked".format(expanded / (1024.0 * 1024.0))
+                                            }
+                                        } catch (error: Exception) {
+                                            cppToolchainMessage = error.message ?: "Offline compiler installation failed."
+                                        } finally {
+                                            cppToolchainBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (cppToolchainBusy) "Installing offline compiler…" else "Install C/C++ Offline Compiler") }
+                        }
+                        if (cppToolchainMessage.isNotBlank()) {
+                            Text(cppToolchainMessage, color = if (cppToolchainInstalled) Color(0xFF55C7A5) else subtle, fontSize = 10.sp)
+                        }
+                    }
                     if (language == CodeLanguage.PYTHON) {
                         Text("ON-DEVICE PYTHON", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                         Text(
@@ -1190,6 +1241,73 @@ private fun CodeDevApp() {
                     Text("Offline: HTML/CSS/JavaScript preview and embedded Python. Online: supported languages through Wandbox, plus your own Piston-compatible endpoint. C/C++ offline toolchain is a separate install target and is not marked as available until the native compiler is installed.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
                     Spacer(Modifier.height(8.dp))
                     TextButton(onClick = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+                }
+            }
+        }
+        if (showCppOfflineRunner) androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showCppOfflineRunner = false; activeDestination = "Editor" },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                color = surface,
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+            ) {
+                Column(Modifier.fillMaxSize().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Offline C/C++", color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Clang · WebAssembly · on this device", color = subtle, fontSize = 10.sp)
+                        }
+                        TextButton(onClick = { showCppOfflineRunner = false; activeDestination = "Editor" }) { Text("Close") }
+                    }
+                    val cppSources = workspace.readAll().filterKeys { path ->
+                        path.substringAfterLast('.', "").lowercase() in setOf("c", "h", "cc", "cpp", "cxx", "hpp", "hxx")
+                    }.toMutableMap().apply { put(fileName, code) }
+                    val runnerHtml = CppOfflineRunnerPage.build(
+                        language = if (language == CodeLanguage.C) "c" else "cpp",
+                        source = code,
+                        entryPath = fileName,
+                        projectFiles = cppSources
+                    )
+                    AndroidView(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(
+                                        view: WebView?,
+                                        request: WebResourceRequest?
+                                    ): WebResourceResponse? {
+                                        val uri = request?.url ?: return null
+                                        if (uri.host == "codedev.local" && uri.path?.startsWith("/toolchain/") == true) {
+                                            return CppWasmToolchainInstaller.serve(ctx, uri.path!!)
+                                        }
+                                        if (uri.scheme == "data" || uri.scheme == "about") return null
+                                        if (uri.host == "codedev.local") return null
+                                        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                                    }
+                                }
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.javaScriptCanOpenWindowsAutomatically = false
+                                settings.setSupportMultipleWindows(false)
+                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                settings.safeBrowsingEnabled = true
+                                setBackgroundColor(android.graphics.Color.rgb(9, 8, 13))
+                                loadDataWithBaseURL(
+                                    "https://codedev.local/runner/",
+                                    runnerHtml,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                            }
+                        }
+                    )
                 }
             }
         }
