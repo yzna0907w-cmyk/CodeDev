@@ -165,7 +165,6 @@ async function run(data) {
   if (language === 'cpp') flags.push('-fno-exceptions');
   const includeDirs = [...new Set(Object.keys(files).map(path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.'))];
   includeDirs.forEach(path => flags.push('-I', path));
-  const args = [...flags, ...sources, ...(language === 'c' ? ['-lm'] : []), '-o', 'codedev-program.wasm'];
 
   if (!clangRuntime) {
     self.postMessage({ type: 'status', status: 'loading' });
@@ -176,30 +175,47 @@ async function run(data) {
     // Preload the compiler's WebAssembly resources before compiling the first project.
     await clangRuntime.runClang();
   }
-  self.postMessage({ type: 'status', status: 'compiling' });
-  const diagnostics = { stdout: '', stderr: '' };
-  const collect = stream => bytes => {
-    if (!bytes) return;
-    diagnostics[stream] += new TextDecoder().decode(bytes);
-    emit('compiler', new TextDecoder().decode(bytes));
+
+  const compilerOptions = {
+    stdout: bytes => {
+      if (bytes) emit('compiler', new TextDecoder().decode(bytes));
+    },
+    stderr: bytes => {
+      if (bytes) emit('compiler', new TextDecoder().decode(bytes));
+    },
+    decodeASCII: false,
+    fetchProgress: progress => self.postMessage({ type: 'progress', done: progress?.doneLength || 0, total: progress?.totalLength || 0 })
   };
-  let result;
-  try {
-    result = await clangRuntime.runClang(args, files, {
-      stdout: collect('stdout'),
-      stderr: collect('stderr'),
-      decodeASCII: false,
-      fetchProgress: progress => self.postMessage({ type: 'progress', done: progress?.doneLength || 0, total: progress?.totalLength || 0 })
-    });
-  } catch (error) {
-    if (error instanceof clangRuntime.Exit) result = null;
-    else throw error;
+
+  // YoWASP's Clang driver is more reliable when each translation unit is compiled
+  // independently and the resulting object files are linked in a second invocation.
+  const objectFiles = {};
+  for (const [index, sourcePath] of sources.entries()) {
+    const objectName = `codedev-object-${index}.o`;
+    self.postMessage({ type: 'status', status: `compiling ${index + 1}/${sources.length}` });
+    const compiled = await clangRuntime.runClang(
+      [language === 'c' ? 'clang' : 'clang++', ...flags, '-c', sourcePath, '-o', objectName],
+      files,
+      compilerOptions
+    );
+    const objectFile = compiled?.[objectName];
+    if (!(objectFile instanceof Uint8Array)) {
+      throw new Error(`Clang did not produce an object file for ${sourcePath}.`);
+    }
+    objectFiles[objectName] = objectFile;
   }
-  const binary = result?.['codedev-program.wasm'];
-  if (!binary) {
-    self.postMessage({ type: 'done', exitCode: 1 });
-    return;
+
+  self.postMessage({ type: 'status', status: 'linking' });
+  const linkFiles = { ...files, ...objectFiles };
+  const linkArgs = [language === 'c' ? 'clang' : 'clang++', ...Object.keys(objectFiles)];
+  if (language === 'c') linkArgs.push('-lm');
+  linkArgs.push('-o', 'codedev-program.wasm');
+  const linked = await clangRuntime.runClang(linkArgs, linkFiles, compilerOptions);
+  const binary = linked?.['codedev-program.wasm'];
+  if (!(binary instanceof Uint8Array)) {
+    throw new Error('Clang linker did not produce codedev-program.wasm.');
   }
+
   self.postMessage({ type: 'status', status: 'running' });
   const wasi = wasiHost(String(data.stdin || ''));
   const instance = await WebAssembly.instantiate(await WebAssembly.compile(binary), wasi.imports);
