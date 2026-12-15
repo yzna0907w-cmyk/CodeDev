@@ -203,8 +203,9 @@ private fun CodeDevApp() {
             wandboxBusy = true
             wandboxError = ""
             try {
-                val available = withContext(Dispatchers.IO) { WandboxService.fetchCompilers() }
-                wandboxCompilers = available
+                val available = wandboxCompilers.ifEmpty {
+                    withContext(Dispatchers.IO) { WandboxService.fetchCompilers() }.also { wandboxCompilers = it }
+                }
                 val languageName = when (language) {
                     CodeLanguage.JAVASCRIPT -> "JavaScript"
                     CodeLanguage.TYPESCRIPT -> "TypeScript"
