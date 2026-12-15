@@ -151,8 +151,7 @@ function sourceFiles(data, language) {
   const active = String(data.entryPath || (language === 'c' ? 'main.c' : 'main.cpp'));
   files[active] = String(data.code || files[active] || '');
   const sources = Object.keys(files).filter(path => extensionSet.has(path.split('.').pop().toLowerCase()));
-  if (!sources.includes(active)) sources.unshift(active);
-  if (!sources.length) throw new Error('No C/C++ source files were found in this project.');
+  if (!sources.length) throw new Error('No .c, .cc, .cpp or .cxx source files were found in this project. Open a source file, not only a header.');
   return { files, sources, active };
 }
 
