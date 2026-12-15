@@ -1287,6 +1287,14 @@ private fun CodeDevApp() {
                                         }
                                         if (uri.scheme == "data" || uri.scheme == "about") return null
                                         if (uri.host == "codedev.local") return null
+                                        // YoWASP downloads its pinned Clang WebAssembly runtime from jsDelivr.
+                                        // Permit only this exact package/version path; all other remote requests stay blocked.
+                                        if (
+                                            uri.scheme == "https" &&
+                                            uri.host == "cdn.jsdelivr.net" &&
+                                            uri.path?.startsWith("/npm/@yowasp/clang@"+CppWasmToolchainInstaller.VERSION+"/") == true &&
+                                            request?.method == "GET"
+                                        ) return null
                                         return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                                     }
                                 }
