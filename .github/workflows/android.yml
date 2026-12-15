@@ -26,6 +26,16 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Set up Node.js for offline compiler worker validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate local C/C++ worker JavaScript
+        run: |
+          node --check app/src/main/assets/cpp-engine/clang-worker.mjs
+          node --check app/src/main/assets/cpp-engine/wasi-host.mjs
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
