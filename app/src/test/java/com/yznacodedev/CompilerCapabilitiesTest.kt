@@ -16,7 +16,7 @@ class CompilerCapabilitiesTest {
 
     @Test
     fun nativeToolchainsAreNotPretendedToBeInstalled() {
-        listOf("Rust", "C", "C++", "C#", "Node.js", "Go", "Java", "Kotlin").forEach { language ->
+        listOf("Rust", "C", "C++", "C#", "Node.js", "Go", "Java", "Kotlin", "Dart").forEach { language ->
             val capability = CompilerCapabilities.forLanguage(language)
             assertNotNull(capability)
             assertEquals(ExecutionMode.REMOTE_ENDPOINT, capability!!.mode)

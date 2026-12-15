@@ -189,7 +189,7 @@ private fun CodeDevApp() {
     var compilerError by remember { mutableStateOf("") }
     var compilerBusy by remember { mutableStateOf(false) }
     val compilerScope = rememberCoroutineScope()
-    var discordStatus by remember { mutableStateOf("Ready to enable Rich Presence") }
+    var discordStatus by remember { mutableStateOf("Starting automatic Discord presence…") }
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
@@ -910,6 +910,8 @@ private fun CodeDevApp() {
                                             CodeLanguage.GO -> "go"
                                             CodeLanguage.C -> "c"
                                             CodeLanguage.CPP -> "cpp"
+                                            CodeLanguage.CSHARP -> "csharp"
+                                            CodeLanguage.DART -> "dart"
                                             CodeLanguage.JSON -> "json"
                                             CodeLanguage.SQL -> "sql"
                                             CodeLanguage.SHELL -> "bash"
@@ -1052,6 +1054,7 @@ private fun CodeDevApp() {
                 activeDestination == "Files" -> projectFiles.size.toString() + " project files"
                 activeDestination == "Tools" && extractingArchive -> "Extracting project archive"
                 activeDestination == "Tools" -> "Project utilities"
+                activeDestination == "Languages" && compilerBusy -> "Installing project library"
                 activeDestination == "Languages" -> projectFiles.count { it.startsWith("vendor/") }.toString() + " library files installed"
                 activeDestination == "Settings" -> "Editor preferences"
                 else -> "Ready to build"
@@ -1083,7 +1086,7 @@ private fun CodeDevApp() {
             text = {
                 Column {
                     Text(
-                        "Rich Presence follows active editing. The language artwork is large and the CodeDev icon is the small badge. When idle, Discord uses the application's own icon.",
+                        "Rich Presence is automatic; there is no activation switch. It follows the editor, open file, line number, preview, tools and library manager. Language artwork is the large image with the CodeDev badge; when no language is active, CodeDev artwork appears by itself. The session timer stays continuous when you switch files or languages.",
                         color = subtle
                     )
                     Spacer(Modifier.height(12.dp))
@@ -1187,6 +1190,8 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
         CodeLanguage.RUST -> listOf("fn", "let", "mut", "pub", "struct", "impl", "enum", "match", "use", "mod", "self", "println!")
         CodeLanguage.GO -> listOf("package", "import", "func", "var", "const", "type", "struct", "interface", "return", "go", "defer", "fmt")
         CodeLanguage.C, CodeLanguage.CPP -> listOf("include", "stdio.h", "iostream", "int", "main", "return", "printf", "cout", "const", "struct", "namespace", "using")
+        CodeLanguage.CSHARP -> listOf("using", "namespace", "public", "private", "class", "static", "void", "string", "int", "return", "async", "await")
+        CodeLanguage.DART -> listOf("import", "class", "void", "final", "const", "var", "late", "return", "async", "await", "Future", "Widget")
         CodeLanguage.JSON -> listOf("true", "false", "null")
         CodeLanguage.SQL -> listOf("SELECT", "FROM", "WHERE", "JOIN", "INSERT", "UPDATE", "DELETE", "CREATE", "TABLE", "ORDER BY", "GROUP BY")
         CodeLanguage.SHELL -> listOf("echo", "if", "then", "else", "fi", "for", "while", "do", "done", "export", "function")

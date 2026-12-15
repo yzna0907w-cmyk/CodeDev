@@ -102,5 +102,6 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeShutdown(JNIEnv*, jobject) {
         discordpp::RunCallbacks();
         gClient.reset();
     }
+    gSessionStart = 0;
     gLastStatus = "Discord presence is inactive";
 }

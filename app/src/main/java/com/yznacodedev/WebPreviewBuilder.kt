@@ -165,7 +165,7 @@ object WebPreviewBuilder {
   };
   new Function("exports", "require", "module", output)(exports, require, module);
 })();
-""".replace("SOURCE_LITERAL", JSONObject.quote(source))
+""".replace("SOURCE_LITERAL", quoteJavaScript(source))
         return "<script>\n" + escapeScript(react) + "\n</script>\n<script>\n" +
             escapeScript(dom) + "\n</script>\n<script>\n" + escapeScript(babel) +
             "\n</script>\n<script>\n" + bootstrap + "\n</script>"
