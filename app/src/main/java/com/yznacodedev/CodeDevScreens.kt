@@ -108,7 +108,7 @@ fun CodeDevLanguagesScreen(
         Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp)).border(1.dp, line, RoundedCornerShape(13.dp)).clickable(onClick = onOpenRunner).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Code Runner", color = foreground, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("Python runs locally. Other languages use a compiler server you configure.", color = subtle, fontSize = 10.sp)
+                Text("Python and web projects run locally. Supported native languages can run online through the live compiler catalog.", color = subtle, fontSize = 10.sp)
             }
             Text("OPEN →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
@@ -117,7 +117,7 @@ fun CodeDevLanguagesScreen(
             val (state, stateColor) = when (capability.mode) {
                 ExecutionMode.LOCAL -> "Runs locally" to Color(0xFF55C7A5)
                 ExecutionMode.WEB_LIBRARY -> "Install project tools" to accent
-                ExecutionMode.REMOTE_ENDPOINT -> "Compiler endpoint required" to Color(0xFFFFB454)
+                ExecutionMode.REMOTE_ENDPOINT -> "Online runner · live catalog" to Color(0xFF55C7A5)
                 ExecutionMode.EDITOR_ONLY -> "Editor support" to subtle
             }
             Column(
@@ -147,8 +147,8 @@ fun CodeDevLanguagesScreen(
             }
         }
         Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Native compiler toolchains", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("Rust, C/C++, C#, Node.js, Go, Java and similar runtimes are not small browser libraries. CodeDev discovers them from the compiler endpoint you configure; the app does not download a fake or incomplete compiler package.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
+            Text("Native compiler toolchains · offline mode", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Rust, C/C++, C#, Node.js, Go and Java use real compiler runtimes. CodeDev now discovers supported online compiler versions live; local native toolchains are handled separately and are never shown as offline-ready until installed.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
             TextButton(onClick = onOpenRunner) { Text("Configure compiler endpoint") }
         }
         if (message.isNotBlank()) Text(message, color = accent, fontSize = 11.sp, lineHeight = 16.sp)
