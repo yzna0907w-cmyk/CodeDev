@@ -112,8 +112,8 @@ int main(void) {
 await compileMultiFileAndRun({
   label: 'C17 multi-file project and header resolution',
   driver: 'clang',
-  flags: ['-std=c17', '-O2', '-Wall', '-I.', '-I', 'src', '-I', 'src/math'],
-  sourcePaths: ['src/main.c', 'src/math/helper.c'],
+  flags: ['-std=c17', '-O2', '-Wall', '-I.'],
+  sourcePaths: ['main.c', 'helper.c'],
   sources: {
     'src/main.c': `#include <stdio.h>
 #include "math/helper.h"
@@ -170,8 +170,8 @@ int main() {
 await compileMultiFileAndRun({
   label: 'C++20 multi-file project and header resolution',
   driver: 'clang++',
-  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.', '-I', 'src', '-I', 'src/math'],
-  sourcePaths: ['src/main.cpp', 'src/math/value.cpp'],
+  flags: ['-std=c++20', '-O2', '-Wall', '-fno-exceptions', '-I.'],
+  sourcePaths: ['main.cpp', 'value.cpp'],
   sources: {
     'src/main.cpp': `#include <cstdio>
 #include "math/value.hpp"
