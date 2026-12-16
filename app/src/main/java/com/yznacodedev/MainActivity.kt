@@ -278,7 +278,7 @@ private fun CodeDevApp() {
     val Muted = if (themeChoice == "black") Color(0xFF969696) else Color(0xFF9A91A8)
     val Bright = Color(0xFFF4EFF8)
     val Accent = Color(accentArgb)
-    val Blue = if (themeChoice == "black") Color(0xFFB8B8B8) else Color(0xFFB69AFF)
+    val Blue = Color(0xFFB8B8B8)
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching {
             val destination = File(context.filesDir, "profile/avatar")
@@ -463,7 +463,7 @@ private fun CodeDevApp() {
     MaterialTheme(colorScheme = if (dark) darkColorScheme(
         background = pageBg, surface = surface, primary = Accent, onBackground = foreground,
         onSurface = foreground, secondary = Blue
-    ) else lightColorScheme(primary = Color(0xFF087E70))) {
+    ) else lightColorScheme(primary = Color(0xFF171717))) {
         Scaffold(
             containerColor = pageBg,
             topBar = {
@@ -734,7 +734,7 @@ private fun CodeDevApp() {
                                     onClick = { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                                     enabled = !extractingArchive,
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF210D1A))
+                                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF080808))
                                 ) { Text(if (extractingArchive) "Extracting…" else "Select ZIP archive") }
                             }
                         }
