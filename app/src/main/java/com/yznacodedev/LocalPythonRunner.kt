@@ -12,7 +12,7 @@ data class LocalExecutionResult(
 )
 
 object LocalPythonRunner {
-    fun execute(context: Context, source: String, stdin: String = ""): LocalExecutionResult {
+    fun execute(context: Context, source: String, stdin: String = "", filename: String = "main.py"): LocalExecutionResult {
         require(source.length <= 500_000) { "Python source exceeds the 500 KB local-runner limit." }
         require(stdin.length <= 20_000) { "Program input exceeds the 20 KB limit." }
 
@@ -22,7 +22,7 @@ object LocalPythonRunner {
 
         val raw = Python.getInstance()
             .getModule("codedev_runner")
-            .callAttr("run_code", source, stdin)
+            .callAttr("run_code", source, stdin, filename)
             .toString()
         val result = JSONObject(raw)
         return LocalExecutionResult(
