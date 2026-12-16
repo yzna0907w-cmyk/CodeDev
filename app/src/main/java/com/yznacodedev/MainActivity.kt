@@ -60,8 +60,8 @@ private val Raised = Color(0xFF1D1926)
 private val Line = Color(0xFF30283B)
 private val Muted = Color(0xFF9A91A8)
 private val Bright = Color(0xFFF4EFF8)
-private val Accent = Color(0xFFFF65B7)
-private val Blue = Color(0xFFB69AFF)
+private val Accent = Color(0xFFF4F4F4)
+private val Blue = Color(0xFFB8B8B8)
 
 class MainActivity : ComponentActivity() {
     private val discordHandler = Handler(Looper.getMainLooper())
@@ -1591,7 +1591,7 @@ private fun CodeDevWelcomeScreen(initialName: String, onContinue: (String) -> Un
 @Composable
 private fun HeaderAction(label: String, primary: Boolean = false, onClick: () -> Unit) {
     val bg = if (primary) Accent else Raised
-    val fg = if (primary) Color(0xFF09211D) else Bright
+    val fg = if (primary) Color(0xFF080808) else Bright
     Text(label, Modifier.background(bg, RoundedCornerShape(9.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp), color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
 }
 
