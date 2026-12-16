@@ -33,10 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -529,36 +531,61 @@ private fun CodeDevApp() {
                         Spacer(Modifier.weight(1f))
                         Text(if (compact) "Tap to insert" else "Suggestions · tap to insert", color = Blue, fontSize = 10.sp)
                     }
-                    Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Column(
-                            Modifier.width(if (compact) 30.dp else if (wide) 44.dp else 36.dp).fillMaxHeight()
-                                .verticalScroll(editorScroll).padding(top = 14.dp, end = 6.dp),
-                            horizontalAlignment = Alignment.End
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(language.label.uppercase(), color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text("  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
+                        Spacer(Modifier.weight(1f))
+                        Text("${maxOf(1, code.count { it == '\\n' } + 1)} lines", color = subtle, fontSize = 10.sp)
+                    }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                                .background(surface, RoundedCornerShape(16.dp))
+                                .border(1.dp, Line, RoundedCornerShape(16.dp))
+                                .padding(vertical = 8.dp)
                         ) {
-                            repeat(maxOf(1, code.count { it.code == 10 } + 1)) { index ->
-                                Text((index + 1).toString(), color = subtle.copy(alpha = .7f), fontSize = 11.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace)
+                            Column(
+                                Modifier.width(if (compact) 42.dp else 52.dp).fillMaxHeight()
+                                    .background(Raised.copy(alpha = .55f))
+                                    .verticalScroll(editorScroll).padding(top = 8.dp, end = 10.dp, start = 4.dp),
+                                horizontalAlignment = Alignment.End
+                            ) {
+                                repeat(maxOf(1, code.count { it == '\\n' } + 1)) { index ->
+                                    Text(
+                                        (index + 1).toString(),
+                                        color = if (index + 1 == editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\\n' } + 1) Accent else subtle.copy(alpha = .65f),
+                                        fontSize = 11.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace
+                                    )
+                                }
                             }
-                        }
-                        Box(
-                            Modifier.weight(1f).fillMaxHeight()
-                                .background(surface, RoundedCornerShape(14.dp))
-                                .border(1.dp, Line, RoundedCornerShape(14.dp))
-                        ) {
-                            BasicTextField(
-                                value = editor,
-                                onValueChange = { next ->
-                                    val textChanged = next.text != code
-                                    updateEditor(next)
-                                    if (textChanged) status = "Unsaved changes"
-                                    activeDestination = "Editor"
-                                    markEditorActive()
-                                },
-                                modifier = Modifier.fillMaxSize().padding(if (compact) 11.dp else 15.dp).verticalScroll(editorScroll),
-                                textStyle = TextStyle(color = foreground, fontSize = if (compact) 12.sp else 13.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace),
-                                visualTransformation = CodeSyntaxHighlighting(language.label, dark, Color(keywordArgb), Color(stringArgb), Color(commentArgb), Color(numberArgb)),
-                                cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
-                            )
-                            if (code.isEmpty()) Text("Start writing your code…", Modifier.padding(14.dp), color = subtle, fontSize = 12.sp)
+                            Box(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
+                                BasicTextField(
+                                    value = editor,
+                                    onValueChange = { next ->
+                                        val textChanged = next.text != code
+                                        updateEditor(next)
+                                        if (textChanged) status = "Unsaved changes"
+                                        activeDestination = "Editor"
+                                        markEditorActive()
+                                    },
+                                    modifier = Modifier.fillMaxSize().verticalScroll(editorScroll),
+                                    textStyle = TextStyle(
+                                        color = foreground, fontSize = if (compact) 13.sp else 14.sp,
+                                        lineHeight = 23.sp, fontFamily = FontFamily.Monospace,
+                                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                    ),
+                                    visualTransformation = CodeSyntaxHighlighting(language.label, dark, Color(keywordArgb), Color(stringArgb), Color(commentArgb), Color(numberArgb)),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
+                                )
+                                if (code.isEmpty()) Text(
+                                    "Start writing your code…",
+                                    color = subtle.copy(alpha = .8f), fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
                         }
                     }
                 }
