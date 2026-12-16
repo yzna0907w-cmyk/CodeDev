@@ -254,6 +254,16 @@ private fun CodeDevApp() {
     var themeChoice by remember { mutableStateOf(preferences.getString("theme_choice", "black") ?: "black") }
     var dark by remember { mutableStateOf(themeChoice != "light") }
     var pureBlack by remember { mutableStateOf(themeChoice == "black") }
+    LaunchedEffect(Unit) {
+        if (themeChoice == "midnight") {
+            themeChoice = "black"
+            preferences.edit().putString("theme_choice", "black").apply()
+        }
+        if (accentArgb == 0xFFFF65B7.toInt()) {
+            accentArgb = Color.White.toArgb()
+            preferences.edit().putInt("accent_color", Color.White.toArgb()).apply()
+        }
+    }
     var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", Color.White.toArgb())) }
     var keywordArgb by remember { mutableIntStateOf(preferences.getInt("syntax_keyword", 0xFFC5A5FF.toInt())) }
     var stringArgb by remember { mutableIntStateOf(preferences.getInt("syntax_string", 0xFFE6B982.toInt())) }
@@ -348,7 +358,7 @@ private fun CodeDevApp() {
                 runError = ""
                 runOutput = ""
                 try {
-                    val result = withContext(Dispatchers.IO) { LocalPythonRunner.execute(context, code) }
+                    val result = withContext(Dispatchers.IO) { LocalPythonRunner.execute(context, code, compilerStdin, fileName) }
                     runOutput = buildString {
                         if (result.output.isNotBlank()) append(result.output.trimEnd())
                         if (result.error.isNotBlank()) {
