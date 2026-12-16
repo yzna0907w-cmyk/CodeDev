@@ -44,7 +44,7 @@ fun CodeDevSettingsScreen(
     }
     val border = if (theme == "light") Color(0xFFDCE2E8) else Color(0xFF30283B)
     val accentColor = Color(accent)
-    val swatches = listOf(0xFFFF65B7.toInt(), 0xFFB69AFF.toInt(), 0xFF55C7B5.toInt(), 0xFF6EA8FF.toInt(), 0xFFFFB454.toInt(), 0xFFE7E7E7.toInt())
+    val swatches = listOf(0xFFFFFFFF.toInt(), 0xFFBDBDBD.toInt(), 0xFF8A8A8A.toInt(), 0xFF4A4A4A.toInt(), 0xFF000000.toInt())
     val syntaxSwatches = listOf(0xFFC5A5FF.toInt(), 0xFFE6B982.toInt(), 0xFF78958B.toInt(), 0xFF93C7FF.toInt(), 0xFFFF65B7.toInt(), 0xFF78DCC8.toInt(), 0xFFFFFFFF.toInt())
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 760.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Settings", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -62,7 +62,7 @@ fun CodeDevSettingsScreen(
         OutlinedTextField(value = displayName, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Display name") })
         Divider(color = border)
         Text("THEME", color = accentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        listOf("midnight" to "Midnight", "black" to "Pure black", "graphite" to "Graphite", "light" to "Light").forEach { item ->
+        listOf("black" to "Pure black", "graphite" to "Graphite", "midnight" to "Midnight", "light" to "Light").forEach { item ->
             Row(Modifier.fillMaxWidth().background(if (theme == item.first) accentColor.copy(alpha = .13f) else surface, RoundedCornerShape(11.dp)).border(1.dp, border, RoundedCornerShape(11.dp)).clickable { onThemeChange(item.first) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.second, Modifier.weight(1f), color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (theme == item.first) Text("SELECTED", color = accentColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -99,7 +99,7 @@ fun CodeDevLanguagesScreen(
 ) {
     val foreground = if (theme == "light") Color(0xFF17212B) else Color(0xFFF4EFF8)
     val subtle = if (theme == "light") Color(0xFF687887) else Color(0xFF9A91A8)
-    val accent = Color(0xFFFF65B7)
+    val accent = if (theme == "light") Color(0xFF171717) else Color.White
     val surface = if (theme == "light") Color.White else if (theme == "black") Color(0xFF080808) else if (theme == "graphite") Color(0xFF20232B) else Color(0xFF121019)
     val line = if (theme == "light") Color(0xFFDCE2E8) else Color(0xFF30283B)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 760.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
