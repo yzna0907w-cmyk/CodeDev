@@ -4,7 +4,7 @@ import json
 import traceback
 
 
-def run_code(source, stdin_text=""):
+def run_code(source, stdin_text="", filename="main.py"):
     output = io.StringIO()
     input_lines = iter(stdin_text.splitlines())
 
@@ -15,13 +15,13 @@ def run_code(source, stdin_text=""):
 
     namespace = {
         "__name__": "__main__",
-        "__file__": "main.py",
+        "__file__": filename,
         "input": read_input,
     }
 
     try:
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            exec(compile(source, "main.py", "exec"), namespace, namespace)
+            exec(compile(source, filename, "exec"), namespace, namespace)
         result = {
             "ok": True,
             "output": output.getvalue(),
