@@ -538,7 +538,7 @@ private fun CodeDevApp() {
                         Text(language.label.uppercase(), color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         Text("  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
                         Spacer(Modifier.weight(1f))
-                        Text("${maxOf(1, code.count { it == '\\n' } + 1)} lines", color = subtle, fontSize = 10.sp)
+                        Text("${maxOf(1, code.count { it.code == 10 } + 1)} lines", color = subtle, fontSize = 10.sp)
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Row(
@@ -553,10 +553,10 @@ private fun CodeDevApp() {
                                     .verticalScroll(editorScroll).padding(top = 8.dp, end = 10.dp, start = 4.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
-                                repeat(maxOf(1, code.count { it == '\\n' } + 1)) { index ->
+                                repeat(maxOf(1, code.count { it.code == 10 } + 1)) { index ->
                                     Text(
                                         (index + 1).toString(),
-                                        color = if (index + 1 == editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it == '\\n' } + 1) Accent else subtle.copy(alpha = .65f),
+                                        color = if (index + 1 == editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1) Accent else subtle.copy(alpha = .65f),
                                         fontSize = 11.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace
                                     )
                                 }
