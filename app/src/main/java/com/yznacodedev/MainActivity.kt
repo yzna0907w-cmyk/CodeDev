@@ -31,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -174,6 +175,10 @@ private fun CodeDevApp() {
     }
     var status by remember { mutableStateOf("All changes saved locally") }
     var showPreview by remember { mutableStateOf(false) }
+    var showRunOutput by remember { mutableStateOf(false) }
+    var runOutput by remember { mutableStateOf("") }
+    var runError by remember { mutableStateOf("") }
+    var runBusy by remember { mutableStateOf(false) }
     var previewRevision by remember { mutableStateOf(0) }
     var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
     var extractingArchive by remember { mutableStateOf(false) }
@@ -246,10 +251,10 @@ private fun CodeDevApp() {
     var showFindReplace by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
-    var themeChoice by remember { mutableStateOf(preferences.getString("theme_choice", "midnight") ?: "midnight") }
+    var themeChoice by remember { mutableStateOf(preferences.getString("theme_choice", "black") ?: "black") }
     var dark by remember { mutableStateOf(themeChoice != "light") }
     var pureBlack by remember { mutableStateOf(themeChoice == "black") }
-    var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", 0xFFFF65B7.toInt())) }
+    var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", Color.White.toArgb())) }
     var keywordArgb by remember { mutableIntStateOf(preferences.getInt("syntax_keyword", 0xFFC5A5FF.toInt())) }
     var stringArgb by remember { mutableIntStateOf(preferences.getInt("syntax_string", 0xFFE6B982.toInt())) }
     var commentArgb by remember { mutableIntStateOf(preferences.getInt("syntax_comment", 0xFF78958B.toInt())) }
@@ -329,7 +334,51 @@ private fun CodeDevApp() {
             status = "Project save failed: ${it.localizedMessage ?: "unknown error"}"
         }
     }
+
     val suggestions = remember(code, editor.selection, language) { completionSuggestions(code, editor.selection.start, language) }
+
+    fun runCurrentFile() {
+        when (language) {
+            CodeLanguage.HTML, CodeLanguage.CSS, CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> {
+                showPreview = true
+                previewRevision++
+            }
+            CodeLanguage.PYTHON -> compilerScope.launch {
+                runBusy = true
+                runError = ""
+                runOutput = ""
+                try {
+                    val result = withContext(Dispatchers.IO) { LocalPythonRunner.execute(context, code) }
+                    runOutput = buildString {
+                        if (result.output.isNotBlank()) append(result.output.trimEnd())
+                        if (result.error.isNotBlank()) {
+                            if (isNotEmpty()) append("\n\n")
+                            append(result.error.trimEnd())
+                        }
+                        if (isBlank()) append("Program finished with no output.")
+                        append("\n\nExit code: ")
+                        append(if (result.succeeded) "0" else "1")
+                    }
+                    status = if (result.succeeded) "Python finished locally" else "Python finished with errors"
+                } catch (error: Exception) {
+                    runError = error.message ?: "Python execution failed"
+                    status = "Python run failed"
+                } finally {
+                    runBusy = false
+                    showRunOutput = true
+                }
+            }
+            CodeLanguage.C, CodeLanguage.CPP -> {
+                if (cppToolchainInstalled) showCppOfflineRunner = true else showCompiler = true
+            }
+            CodeLanguage.JSON, CodeLanguage.TEXT -> {
+                runError = if (language == CodeLanguage.JSON) "JSON is a data format, not an executable program. Validate or inspect it instead." else "Choose a programming language file to run."
+                runOutput = ""
+                showRunOutput = true
+            }
+            else -> showCompiler = true
+        }
+    }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -429,7 +478,7 @@ private fun CodeDevApp() {
                         }
                         when (activeDestination) {
                             "Editor" -> {
-                                HeaderAction("Run", true) { showPreview = true; previewRevision++ }
+                                HeaderAction(if (runBusy) "Running…" else "Run", true) { if (!runBusy) runCurrentFile() }
                                 Spacer(Modifier.width(6.dp))
                                 HeaderAction("⋯") { showDiscord = true }
                             }
@@ -539,6 +588,29 @@ private fun CodeDevApp() {
                         Text("  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
                         Spacer(Modifier.weight(1f))
                         Text("${maxOf(1, code.count { it.code == 10 } + 1)} lines", color = subtle, fontSize = 10.sp)
+                    }
+                    if (suggestions.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            suggestions.take(6).forEach { suggestion ->
+                                Text(
+                                    suggestion,
+                                    Modifier.background(Raised, RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            val cursor = editor.selection.start.coerceIn(0, code.length)
+                                            val prefix = Regex("[A-Za-z-]*$").find(code.substring(0, cursor))?.value.orEmpty()
+                                            val start = cursor - prefix.length
+                                            val updated = code.replaceRange(start, cursor, suggestion)
+                                            updateEditor(androidx.compose.ui.text.input.TextFieldValue(updated, TextRange(start + suggestion.length)))
+                                            status = "Inserted $suggestion"
+                                        }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    color = if (suggestion == suggestions.first()) Accent else subtle,
+                                    fontSize = 10.sp, fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Row(
@@ -719,6 +791,28 @@ private fun CodeDevApp() {
                 }
             }
         }
+        if (showRunOutput) AlertDialog(
+            onDismissRequest = { showRunOutput = false },
+            containerColor = surface,
+            title = { Text("Run output · $fileName", color = foreground) },
+            text = {
+                Column {
+                    if (runError.isNotBlank()) Text(runError, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                    if (runOutput.isNotBlank()) {
+                        Box(
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                                .background(Ink, RoundedCornerShape(12.dp)).padding(12.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text(runOutput, color = Color(0xFFE8E8E8), fontSize = 11.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                    if (runError.isBlank() && runOutput.isBlank()) Text("No output.", color = subtle, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRunOutput = false }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { showRunOutput = false; showCompiler = true }) { Text("Open runner") } }
+        )
         if (showNewFile) AlertDialog(
             onDismissRequest = { showNewFile = false },
             containerColor = surface,
