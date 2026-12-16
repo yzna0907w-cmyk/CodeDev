@@ -45,7 +45,9 @@ class CodeSyntaxHighlighting(
             val css = language.equals("CSS", true)
             if (markup) {
                 paint(Regex("""(?s)<!--.*?-->"""), comment)
-                paint(Regex("""</?[A-Za-z][A-Za-z0-9:-]*(?:\s[^<>]*?)?/?>"""), tag)
+                paint(Regex("""</?|/?>|[A-Za-z][A-Za-z0-9:-]*(?=\s|/?>)"""), tag)
+                paint(Regex("""\b[A-Za-z_:][A-Za-z0-9_:.-]*(?=\s*=)"""), property)
+                paint(Regex(""""(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'"""), string)
                 paint(Regex("""&(?:[A-Za-z]+|#\d+);"""), number)
             } else {
                 paint(Regex("""(?m)//[^\n]*|(?s)/\*.*?\*/"""), comment)
