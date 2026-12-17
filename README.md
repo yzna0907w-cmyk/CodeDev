@@ -44,3 +44,8 @@ Early Access is experimental. C/C++ compilation and execution are verified in th
 
 
 GitHub Actions runs unit tests, Android lint and a debug APK build for device testing. The APK is uploaded as a 30-day Actions artifact. This workflow does not publish a GitHub Release or create a public app release.
+
+
+## Generated artwork
+
+The CodeDev artwork pack contains a Y7Z launcher foreground and 24 transparent 512 × 512 PNG assets for Discord Rich Presence. Upload `CodeDev_Artwork_Pack.zip` to `artwork/CodeDev_Artwork_Pack.zip`; CI validates and installs the images, publishes the `discord-assets` branch, and only then publishes the new Early Access APK. React, Next.js and Three.js projects are detected from `package.json` for matching activity artwork.
