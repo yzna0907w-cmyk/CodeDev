@@ -1,4 +1,4 @@
-# CodeDev 1.1.1 — Early Access
+# CodeDev 1.1.2 — Early Access
 
 **Status: experimental preview. Not a stable release.**
 
@@ -20,7 +20,7 @@ This build is published so testers can evaluate the current Android app and repo
 - Python runs through the embedded CPython runtime. HTML, CSS, and browser JavaScript run in Android WebView.
 - React, TypeScript, and Three.js are project-installed web libraries, not separate native compiler toolchains.
 - Rust, C#, Node.js, Go, Java, Kotlin, PHP, Ruby, Swift, Dart, Lua, SQL, and shell require a configured compatible remote compiler endpoint unless a local runtime is explicitly added later. The language list in the editor is not a claim that all these runtimes are installed.
-- Discord Rich Presence native integration builds in CI, but actual presence delivery and artwork must be checked with Discord installed on a physical device and the assets configured in the Discord Developer Portal.
+- Discord Rich Presence uses public HTTPS PNG artwork generated from the repository's SVG assets and published to the `discord-assets` branch. CI publishes and checks the assets; actual image rendering still needs confirmation in the Discord Android client on a physical device.
 - This debug APK is not production-signed. Do not use it for sensitive or production workloads.
 
 ## Install
