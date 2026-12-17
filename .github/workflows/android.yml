@@ -75,6 +75,20 @@ jobs:
           python -m pip install --disable-pip-version-check CairoSVG
           python discord-assets/export_png.py
 
+      - name: Publish Discord artwork to public asset branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p "$RUNNER_TEMP/codedev-discord-png"
+          cp discord-assets/build/discord-assets/*.png "$RUNNER_TEMP/codedev-discord-png/"
+          git worktree add --detach "$RUNNER_TEMP/codedev-assets-repo" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/codedev-assets-repo"
+          git switch --orphan generated-discord-assets
+          git rm -rf . >/dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/codedev-discord-png/"*.png .
+          git add -- *.png
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish CodeDev Discord Rich Presence artwork"
+          git push origin HEAD:refs/heads/discord-assets --force
+
       - name: Upload Discord artwork
         uses: actions/upload-artifact@v4
         with:
