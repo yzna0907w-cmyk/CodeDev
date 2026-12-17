@@ -456,6 +456,7 @@ private fun CodeDevApp() {
         }.onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
     }
 
+    val displayFileName = fileName.substringAfterLast('/').substringBeforeLast('.', fileName.substringAfterLast('/'))
     val pageBg = if (dark) Ink else Color(0xFFF4F6F8)
     val surface = if (dark) Panel else Color.White
     val foreground = if (dark) Bright else Color(0xFF17212B)
@@ -467,97 +468,75 @@ private fun CodeDevApp() {
         Scaffold(
             containerColor = pageBg,
             topBar = {
-                Column(Modifier.background(surface)) {
+                if (activeDestination == "Editor") {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().background(surface).height(48.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(38.dp).background(Accent.copy(alpha = .14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                            Text("</>", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
-                        }
+                        Text("</>", color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            val sectionTitle = when (activeDestination) {
-                                "Files" -> "Project files"
-                                "Tools" -> "Project tools"
-                                "Languages" -> "Languages & libraries"
-                                "Settings" -> "Personalize CodeDev"
-                                else -> "Code editor"
-                            }
+                            Text(displayFileName, color = foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(language.label, color = subtle, fontSize = 9.sp, maxLines = 1)
+                        }
+                        TextButton(onClick = { showDiscord = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text("Discord", color = subtle, fontSize = 10.sp)
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().background(surface).padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
                             Text("CodeDev", color = foreground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text(sectionTitle, color = subtle, fontSize = 10.sp, maxLines = 1)
+                            Text(
+                                when (activeDestination) {
+                                    "Files" -> "Project files"
+                                    "Tools" -> "Project tools"
+                                    "Languages" -> "Languages & libraries"
+                                    else -> "Personalize CodeDev"
+                                },
+                                color = subtle, fontSize = 10.sp
+                            )
                         }
                         when (activeDestination) {
-                            "Editor" -> {
-                                HeaderAction(if (runBusy) "Running…" else "Run", true) { if (!runBusy) runCurrentFile() }
-                                Spacer(Modifier.width(6.dp))
-                                HeaderAction("⋯") { showDiscord = true }
-                            }
                             "Files" -> HeaderAction("Import", true) { openFile.launch(arrayOf("text/*", "application/json", "application/xml", "application/javascript")) }
                             "Tools" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                             "Languages" -> HeaderAction("Run settings") { showCompiler = true }
                             "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") }
                         }
                     }
-                    if (activeDestination == "Editor") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.weight(1f).background(Raised, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(7.dp).background(Accent, CircleShape))
-                                    Text(fileName, Modifier.padding(start = 8.dp).weight(1f), color = foreground, fontSize = 12.sp, maxLines = 1)
-                                    Text(language.label, color = Blue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            HeaderAction("Save") {
-                                runCatching { workspace.write(fileName, code) }
-                                    .onSuccess { status = "Saved $fileName" }
-                                    .onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
-                            }
-                        }
-                    }
                 }
             },
             bottomBar = {
-                Column(Modifier.background(surface)) {
-                    Divider(color = Line)
-                    if (activeDestination == "Editor") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.size(6.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
-                            Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 10.sp, maxLines = 1)
-                            Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 10.sp)
-                        }
-                    }
+                if (activeDestination == "Editor") {
                     Row(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().background(surface).navigationBarsPadding().height(27.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(5.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
+                        Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 9.sp, maxLines = 1)
+                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 9.sp)
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().background(surface).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf("Editor", "Files", "Tools", "Languages", "Settings").forEach { destination ->
                             val selected = activeDestination == destination
                             Column(
-                                Modifier.weight(1f)
-                                    .background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
+                                Modifier.weight(1f).background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
                                     .clickable {
                                         activeDestination = destination
                                         showPreview = false
                                         showCompiler = false
                                         if (destination == "Editor") markEditorActive()
-                                    }
-                                    .padding(vertical = 10.dp),
+                                    }.padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(
-                                    when (destination) { "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; "Languages" -> "λ"; else -> "⚙" },
-                                    color = if (selected) Accent else subtle,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                )
+                                Text(when (destination) { "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; "Languages" -> "λ"; else -> "⚙" },
+                                    color = if (selected) Accent else subtle, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                                 Text(destination, color = if (selected) Accent else foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -569,109 +548,102 @@ private fun CodeDevApp() {
                 val compact = maxWidth < 420.dp
                 val wide = maxWidth >= 720.dp
                 if (activeDestination == "Editor") {
-                Column(Modifier.widthIn(max = 1100.dp).fillMaxSize().align(Alignment.TopCenter)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HeaderAction("Undo") { undo() }
-                        HeaderAction("Redo") { redo() }
-                        HeaderAction("Build") { showCompiler = true }
-                        HeaderAction("Find") { showFindReplace = true }
-                        Spacer(Modifier.weight(1f))
-                        Text("CODE", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("CODE EDITOR", color = subtle, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text(if (compact) "Tap to insert" else "Suggestions · tap to insert", color = Blue, fontSize = 10.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(language.label.uppercase(), color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text("  /  $fileName", color = subtle, fontSize = 10.sp, maxLines = 1)
-                        Spacer(Modifier.weight(1f))
-                        Text("${maxOf(1, code.count { it.code == 10 } + 1)} lines", color = subtle, fontSize = 10.sp)
-                    }
-                    if (suggestions.isNotEmpty()) {
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            suggestions.take(6).forEach { suggestion ->
+                    Box(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxSize()) {
+                            Column(
+                                Modifier.width(66.dp).fillMaxHeight().background(surface)
+                                    .border(width = 0.5.dp, color = Line)
+                                    .verticalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text("FILES", color = subtle, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                projectFiles.forEach { path ->
+                                    val name = path.substringAfterLast('/')
+                                    val stem = name.substringBeforeLast('.', name)
+                                    val ext = name.substringAfterLast('.', "").uppercase().take(4).ifBlank { "FILE" }
+                                    val selected = path == fileName
+                                    Column(
+                                        Modifier.fillMaxWidth().background(if (selected) Raised else Color.Transparent, RoundedCornerShape(9.dp))
+                                            .clickable {
+                                                runCatching {
+                                                    workspace.write(fileName, code)
+                                                    editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
+                                                    fileName = path
+                                                    language = CodeLanguage.fromName(path)
+                                                    undoHistory = emptyList()
+                                                    redoHistory = emptyList()
+                                                    activeDestination = "Editor"
+                                                    markEditorActive()
+                                                    status = "Opened $path"
+                                                }.onFailure { status = "Open failed: ${it.localizedMessage ?: "unknown error"}" }
+                                            }.padding(vertical = 7.dp, horizontal = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(Modifier.size(31.dp).background(if (selected) Accent.copy(alpha = .16f) else Raised, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                            Text(ext.take(3), color = if (selected) Accent else subtle, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(stem, color = if (selected) foreground else subtle, fontSize = 8.sp, maxLines = 1)
+                                    }
+                                }
                                 Text(
-                                    suggestion,
-                                    Modifier.background(Raised, RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            val cursor = editor.selection.start.coerceIn(0, code.length)
-                                            val prefix = Regex("[A-Za-z-]*$").find(code.substring(0, cursor))?.value.orEmpty()
-                                            val start = cursor - prefix.length
-                                            val updated = code.replaceRange(start, cursor, suggestion)
-                                            updateEditor(androidx.compose.ui.text.input.TextFieldValue(updated, TextRange(start + suggestion.length)))
-                                            status = "Inserted $suggestion"
-                                        }.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    color = if (suggestion == suggestions.first()) Accent else subtle,
-                                    fontSize = 10.sp, fontFamily = FontFamily.Monospace
+                                    "+",
+                                    Modifier.fillMaxWidth().clickable { newFilePath = ""; showNewFile = true }.padding(vertical = 8.dp),
+                                    color = Accent, fontSize = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
-                        }
-                    }
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Row(
-                            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
-                                .background(surface, RoundedCornerShape(16.dp))
-                                .border(1.dp, Line, RoundedCornerShape(16.dp))
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Column(
-                                Modifier.width(if (compact) 42.dp else 52.dp).fillMaxHeight()
-                                    .background(Raised.copy(alpha = .55f))
-                                    .verticalScroll(editorScroll).padding(top = 8.dp, end = 10.dp, start = 4.dp),
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                repeat(maxOf(1, code.count { it.code == 10 } + 1)) { index ->
-                                    Text(
-                                        (index + 1).toString(),
-                                        color = if (index + 1 == editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1) Accent else subtle.copy(alpha = .65f),
-                                        fontSize = 11.sp, lineHeight = 23.sp, fontFamily = FontFamily.Monospace
-                                    )
+                            Column(Modifier.weight(1f).fillMaxHeight()) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Row(
+                                        Modifier.weight(1f).fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 6.dp, bottom = 4.dp)
+                                            .background(surface, RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp))
+                                            .padding(vertical = 7.dp)
+                                    ) {
+                                        Column(
+                                            Modifier.width(35.dp).fillMaxHeight().background(Raised.copy(alpha = .5f))
+                                                .verticalScroll(editorScroll).padding(top = 8.dp, end = 6.dp, start = 3.dp),
+                                            horizontalAlignment = Alignment.End
+                                        ) {
+                                            repeat(maxOf(1, code.count { it.code == 10 } + 1)) { index ->
+                                                Text(
+                                                    (index + 1).toString(),
+                                                    color = if (index + 1 == editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1) Accent else subtle.copy(alpha = .65f),
+                                                    fontSize = 10.sp, lineHeight = 22.sp, fontFamily = FontFamily.Monospace
+                                                )
+                                            }
+                                        }
+                                        Box(Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                                            BasicTextField(
+                                                value = editor,
+                                                onValueChange = { next ->
+                                                    val textChanged = next.text != code
+                                                    updateEditor(next)
+                                                    if (textChanged) status = "Unsaved changes"
+                                                    activeDestination = "Editor"
+                                                    markEditorActive()
+                                                },
+                                                modifier = Modifier.fillMaxSize().verticalScroll(editorScroll),
+                                                textStyle = TextStyle(
+                                                    color = foreground, fontSize = if (compact) 13.sp else 14.sp,
+                                                    lineHeight = 22.sp, fontFamily = FontFamily.Monospace,
+                                                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                                ),
+                                                visualTransformation = CodeSyntaxHighlighting(language.label, dark, Color(keywordArgb), Color(stringArgb), Color(commentArgb), Color(numberArgb)),
+                                                cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
+                                            )
+                                            if (code.isEmpty()) Text("Start writing code…", color = subtle.copy(alpha = .8f), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                                        }
+                                    }
                                 }
                             }
-                            Box(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
-                                BasicTextField(
-                                    value = editor,
-                                    onValueChange = { next ->
-                                        val textChanged = next.text != code
-                                        updateEditor(next)
-                                        if (textChanged) status = "Unsaved changes"
-                                        activeDestination = "Editor"
-                                        markEditorActive()
-                                    },
-                                    modifier = Modifier.fillMaxSize().verticalScroll(editorScroll),
-                                    textStyle = TextStyle(
-                                        color = foreground, fontSize = if (compact) 13.sp else 14.sp,
-                                        lineHeight = 23.sp, fontFamily = FontFamily.Monospace,
-                                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
-                                    ),
-                                    visualTransformation = CodeSyntaxHighlighting(language.label, dark, Color(keywordArgb), Color(stringArgb), Color(commentArgb), Color(numberArgb)),
-                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent)
-                                )
-                                if (code.isEmpty()) Text(
-                                    "Start writing your code…",
-                                    color = subtle.copy(alpha = .8f), fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
                         }
+                        FloatingActionButton(
+                            onClick = { if (!runBusy) runCurrentFile() },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).size(48.dp),
+                            shape = CircleShape, containerColor = Accent, contentColor = Ink
+                        ) { Text(if (runBusy) "…" else "▶", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                     }
-                }
-                } else if (activeDestination == "Files") {
+                }                } else if (activeDestination == "Files") {
                     Column(
                         Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)
                             .verticalScroll(rememberScrollState()).padding(18.dp),
