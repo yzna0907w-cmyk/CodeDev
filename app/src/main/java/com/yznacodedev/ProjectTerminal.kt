@@ -31,6 +31,7 @@ object ProjectTerminal {
                 Downloads require HTTPS. Python code runs with the app's network permission.
                 pip install <name>             Install a standalone pure-Python wheel
                 pip list                       List installed Python packages
+                pip uninstall <name>           Remove an installed Python package
                 npm install <package>          Install a pinned browser package
                 npm list                       List installed browser packages
                 npm uninstall <package>        Remove a browser package
