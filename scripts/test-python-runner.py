@@ -39,6 +39,11 @@ class PythonRunnerStdinTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("EOFError: EOF when reading a line", result["error"])
 
+    def test_sys_stdin_readline_uses_supplied_input(self):
+        result = self.execute('import sys\\nprint(sys.stdin.readline().strip())', "stdin works\\n")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "stdin works\\n")
+
     def test_unicode_input_and_output(self):
         result = self.execute('print(input())', "مرحبا\n")
         self.assertTrue(result["ok"])
