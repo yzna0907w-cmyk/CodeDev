@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import sys
 import traceback
 
 
@@ -22,7 +23,9 @@ def run_code(source, stdin_text="", filename="main.py"):
         "input": read_input,
     }
 
+    original_stdin = sys.stdin
     try:
+        sys.stdin = input_stream
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             exec(compile(source, filename, "exec"), namespace, namespace)
         result = {
@@ -36,5 +39,7 @@ def run_code(source, stdin_text="", filename="main.py"):
             "output": output.getvalue(),
             "error": traceback.format_exc(),
         }
+    finally:
+        sys.stdin = original_stdin
 
     return json.dumps(result, ensure_ascii=False)
