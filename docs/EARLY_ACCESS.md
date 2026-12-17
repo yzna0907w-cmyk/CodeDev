@@ -1,4 +1,4 @@
-# CodeDev 1.1.2 — Early Access
+# CodeDev 1.1.3 — Early Access
 
 **Status: experimental preview. Not a stable release.**
 
@@ -7,6 +7,8 @@ This build is published so testers can evaluate the current Android app and repo
 ## Included and CI-verified
 
 - Android unit tests and Android Lint pass on the tagged source.
+- The generated Y7Z launcher icon and 24 transparent 512 × 512 PNG Rich Presence assets are installed from the validated artwork pack.
+- React, Next.js and Three.js projects select matching Discord artwork from package.json.
 - The Android debug APK builds successfully in GitHub Actions.
 - The pinned YoWASP Clang WebAssembly package compiles and executes C17 and C++20 smoke programs in the CI test environment.
 - The C/C++ runner is designed to compile and execute locally in a WebView sandbox after its optional compiler package and runtime assets have been installed.
