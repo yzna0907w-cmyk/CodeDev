@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import org.json.JSONObject
 
 /** A small project terminal, not an Android/Termux system shell. */
 object ProjectTerminal {
@@ -28,7 +29,11 @@ object ProjectTerminal {
 
                 This is a workspace terminal, not Termux or a device shell.
                 Downloads require HTTPS. Python code runs with the app's network permission.
-                pip/pkg/npm system installation is not available in this terminal yet.
+                pip install <name>             Install a standalone pure-Python wheel
+                pip list                       List installed Python packages
+                npm install <package>          Install a pinned browser package
+                npm list                       List installed browser packages
+                npm uninstall <package>        Remove a browser package
             """.trimIndent()
             "pwd" -> "/workspace"
             "ls" -> {
@@ -70,8 +75,71 @@ object ProjectTerminal {
                 }
             }
             "clear" -> "__CODEDEV_CLEAR__"
-            "pip", "pkg", "apt", "npm", "node", "bash", "sh" ->
-                "'${args[0]}' is not a system command in CodeDev. Use help for supported workspace commands."
+            "pip" -> when (args.getOrNull(1)?.lowercase()) {
+                "install" -> {
+                    val packageName = args.getOrNull(2) ?: error("Usage: pip install <package-name>")
+                    PythonPackageInstaller.install(context, packageName)
+                }
+                "list" -> {
+                    val root = java.io.File(context.filesDir, "python-packages")
+                    val metadata = if (root.exists()) root.walkTopDown().filter { it.isFile && it.name == "METADATA" }.toList() else emptyList()
+                    if (metadata.isEmpty()) "No Python packages installed." else metadata.mapNotNull { file ->
+                        val lines = file.readLines()
+                        val name = lines.firstOrNull { it.startsWith("Name: ") }?.removePrefix("Name: ")
+                        val version = lines.firstOrNull { it.startsWith("Version: ") }?.removePrefix("Version: ")
+                        if (name == null) null else "$name ${version.orEmpty()}"
+                    }.distinct().sorted().joinToString("\\n")
+                }
+                else -> "Usage: pip install <package-name> | pip list"
+            }
+            "npm" -> {
+                val action = args.getOrNull(1)?.lowercase() ?: error("Usage: npm install|list|uninstall <package>")
+                val aliases = mapOf(
+                    "react" to "react", "three" to "three", "typescript" to "typescript",
+                    "babel" to "babel", "@babel/standalone" to "babel", "vue" to "vue",
+                    "alpinejs" to "alpine", "alpine" to "alpine", "lucide" to "lucide",
+                    "lodash" to "lodash", "axios" to "axios"
+                )
+                when (action) {
+                    "install", "i" -> {
+                        val requested = args.drop(2)
+                        require(requested.isNotEmpty()) { "Usage: npm install <package> [package...]" }
+                        requested.joinToString("\\n") { raw ->
+                            val packageName = raw.substringBefore('@').lowercase()
+                            val id = aliases[packageName] ?: error("Package '$raw' is not in CodeDev's pinned browser package catalog. Open Languages & libraries to see supported packages.")
+                            val library = WebLibraryInstaller.catalog.first { it.id == id }
+                            val installed = WebLibraryInstaller.install(library, workspace)
+                            val manifestFile = workspace.listFiles().contains("package.json")
+                            val manifest = if (manifestFile) JSONObject(workspace.read("package.json")) else JSONObject()
+                            val deps = if (manifest.has("dependencies")) manifest.getJSONObject("dependencies") else JSONObject()
+                            deps.put(library.id, library.version)
+                            manifest.put("name", manifest.optString("name", "codedev-project"))
+                            manifest.put("dependencies", deps)
+                            workspace.write("package.json", manifest.toString(2))
+                            "added ${library.id}@${library.version}\\n" + installed.joinToString("\\n")
+                        }
+                    }
+                    "list", "ls" -> {
+                        val installed = WebLibraryInstaller.catalog.filter { lib -> lib.files.all { it.path in workspace.listFiles() } }
+                        if (installed.isEmpty()) "No browser packages installed." else installed.joinToString("\\n") { "${it.id}@${it.version}" }
+                    }
+                    "uninstall", "remove", "rm" -> {
+                        val raw = args.getOrNull(2) ?: error("Usage: npm uninstall <package>")
+                        val id = aliases[raw.substringBefore('@').lowercase()] ?: error("Package is not in the pinned catalog.")
+                        val library = WebLibraryInstaller.catalog.first { it.id == id }
+                        library.files.forEach { if (it.path in workspace.listFiles()) workspace.delete(it.path) }
+                        val manifest = if ("package.json" in workspace.listFiles()) JSONObject(workspace.read("package.json")) else JSONObject()
+                        val deps = manifest.optJSONObject("dependencies") ?: JSONObject()
+                        deps.remove(id)
+                        manifest.put("dependencies", deps)
+                        workspace.write("package.json", manifest.toString(2))
+                        "removed $id"
+                    }
+                    else -> "Usage: npm install|list|uninstall <package>"
+                }
+            }
+            "pkg", "apt", "node", "bash", "sh" ->
+                "'${args[0]}' is not an Android system command in CodeDev. Use pip or npm for supported project packages."
             else -> "Unknown command: ${args[0]}. Type help to see supported commands."
         }
     }
