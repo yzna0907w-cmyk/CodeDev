@@ -88,6 +88,11 @@ jobs:
           git add -- *.png
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish CodeDev Discord Rich Presence artwork"
           git push origin HEAD:refs/heads/discord-assets --force
+          for image in "$RUNNER_TEMP/codedev-discord-png/"*.png; do
+            name="$(basename "$image")"
+            url="https://raw.githubusercontent.com/yzna0907w-cmyk/CodeDev/discord-assets/$name"
+            curl --fail --location --silent --show-error "$url" --output /dev/null
+          done
 
       - name: Upload Discord artwork
         uses: actions/upload-artifact@v4
