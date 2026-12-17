@@ -105,7 +105,7 @@ object ProjectTerminal {
                         val requested = args.drop(2)
                         require(requested.isNotEmpty()) { "Usage: npm install <package> [package...]" }
                         requested.joinToString("\\n") { raw ->
-                            val packageName = raw.substringBefore('@').lowercase()
+                            val packageName = (if (raw.startsWith("@")) raw else raw.substringBefore('@')).lowercase()
                             val id = aliases[packageName] ?: error("Package '$raw' is not in CodeDev's pinned browser package catalog. Open Languages & libraries to see supported packages.")
                             val library = WebLibraryInstaller.catalog.first { it.id == id }
                             val installed = WebLibraryInstaller.install(library, workspace)
