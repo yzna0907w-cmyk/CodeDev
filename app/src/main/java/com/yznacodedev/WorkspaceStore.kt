@@ -42,7 +42,12 @@ class WorkspaceStore(rootDirectory: File) {
         file.writeBytes(content)
     }
 
-    fun createDirectory(path: String) {\n        val directory = resolve(path)\n        check(directory.isDirectory || directory.mkdirs()) { "Could not create directory: $path" }\n    }\n\n    fun delete(path: String): Boolean {
+    fun createDirectory(path: String) {
+        val directory = resolve(path)
+        check(directory.isDirectory || directory.mkdirs()) { "Could not create directory: $path" }
+    }
+
+    fun delete(path: String): Boolean {
         val file = resolve(path)
         if (!file.exists()) return false
         require(file.isFile) { "Only files can be deleted from the editor" }
