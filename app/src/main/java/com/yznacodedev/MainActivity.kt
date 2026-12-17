@@ -254,6 +254,7 @@ private fun CodeDevApp() {
     var themeChoice by remember { mutableStateOf(preferences.getString("theme_choice", "black") ?: "black") }
     var dark by remember { mutableStateOf(themeChoice != "light") }
     var pureBlack by remember { mutableStateOf(themeChoice == "black") }
+    var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", Color.White.toArgb())) }
     LaunchedEffect(Unit) {
         if (themeChoice == "midnight") {
             themeChoice = "black"
@@ -264,7 +265,6 @@ private fun CodeDevApp() {
             preferences.edit().putInt("accent_color", Color.White.toArgb()).apply()
         }
     }
-    var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", Color.White.toArgb())) }
     var keywordArgb by remember { mutableIntStateOf(preferences.getInt("syntax_keyword", 0xFFC5A5FF.toInt())) }
     var stringArgb by remember { mutableIntStateOf(preferences.getInt("syntax_string", 0xFFE6B982.toInt())) }
     var commentArgb by remember { mutableIntStateOf(preferences.getInt("syntax_comment", 0xFF78958B.toInt())) }
