@@ -643,7 +643,7 @@ private fun CodeDevApp() {
                             shape = CircleShape, containerColor = Accent, contentColor = Ink
                         ) { Text(if (runBusy) "…" else "▶", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                     }
-                }                } else if (activeDestination == "Files") {
+                } else if (activeDestination == "Files") {
                     Column(
                         Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter)
                             .verticalScroll(rememberScrollState()).padding(18.dp),
