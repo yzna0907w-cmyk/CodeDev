@@ -6,12 +6,15 @@ import traceback
 
 def run_code(source, stdin_text="", filename="main.py"):
     output = io.StringIO()
-    input_lines = iter(stdin_text.splitlines())
+    input_stream = io.StringIO(stdin_text)
 
     def read_input(prompt=""):
         if prompt:
             print(prompt, end="", file=output)
-        return next(input_lines, "")
+        line = input_stream.readline()
+        if line == "":
+            raise EOFError("EOF when reading a line")
+        return line.rstrip("\\r\\n")
 
     namespace = {
         "__name__": "__main__",
