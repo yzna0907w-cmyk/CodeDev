@@ -15,7 +15,7 @@ def run_code(source, stdin_text="", filename="main.py"):
         line = input_stream.readline()
         if line == "":
             raise EOFError("EOF when reading a line")
-        return line.rstrip("\\r\\n")
+        return line.rstrip("\r\n")
 
     namespace = {
         "__name__": "__main__",
