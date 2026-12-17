@@ -40,7 +40,7 @@ object ProjectTerminal {
             "touch" -> {
                 val path = args.getOrNull(1) ?: error("Usage: touch <file>")
                 require(path.isNotBlank()) { "A file path is required." }
-                workspace.write(path, workspace.readAll()[path] ?: "")
+                if (path !in workspace.listFiles()) workspace.write(path, "")
                 "Created $path"
             }
             "rm" -> {
