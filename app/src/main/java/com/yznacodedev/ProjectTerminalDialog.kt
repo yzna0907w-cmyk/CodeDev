@@ -104,9 +104,9 @@ fun ProjectTerminalDialog(
                                     ProjectTerminal.execute(context, workspace, entered)
                                 }
                                 output = if (result == "__CODEDEV_CLEAR__") "" else
-                                    (output + "\n$ $entered\n$result\n").takeLast(24_000)
+                                    (output + "\n\\$ $entered\n$result\n").takeLast(24_000)
                             } catch (error: Exception) {
-                                output = (output + "\n$ $entered\nError: ${error.message ?: "command failed"}\n").takeLast(24_000)
+                                output = (output + "\n\\$ $entered\nError: ${error.message ?: "command failed"}\n").takeLast(24_000)
                             } finally {
                                 busy = false
                             }
