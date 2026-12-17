@@ -149,7 +149,8 @@ object ProjectTerminal {
                     }
                     "uninstall", "remove", "rm" -> {
                         val raw = args.getOrNull(2) ?: error("Usage: npm uninstall <package>")
-                        val id = aliases[raw.substringBefore('@').lowercase()] ?: error("Package is not in the pinned catalog.")
+                        val packageName = (if (raw.startsWith("@")) raw else raw.substringBefore('@')).lowercase()
+                        val id = aliases[packageName] ?: error("Package is not in the pinned catalog.")
                         val library = WebLibraryInstaller.catalog.first { it.id == id }
                         library.files.forEach { if (it.path in workspace.listFiles()) workspace.delete(it.path) }
                         val manifest = if ("package.json" in workspace.listFiles()) JSONObject(workspace.read("package.json")) else JSONObject()
