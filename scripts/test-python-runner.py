@@ -15,24 +15,24 @@ class PythonRunnerStdinTests(unittest.TestCase):
         return json.loads(RUNNER.run_code(source, stdin, "main.py"))
 
     def test_input_reads_supplied_line(self):
-        result = self.execute('name = input()\nprint("Hello", name)', "Yazan\\n")
+        result = self.execute('name = input()\nprint("Hello", name)', "Yazan\n")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["output"], "Hello Yazan\\n")
+        self.assertEqual(result["output"], "Hello Yazan\n")
 
     def test_multiple_input_calls_read_separate_lines(self):
-        result = self.execute('a = input()\nb = input()\nprint(int(a) + int(b))', "12\\n30\\n")
+        result = self.execute('a = input()\nb = input()\nprint(int(a) + int(b))', "12\n30\n")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["output"], "42\\n")
+        self.assertEqual(result["output"], "42\n")
 
     def test_input_prompt_is_captured(self):
-        result = self.execute('name = input("Name: ")\nprint(name)', "CodeDev\\n")
+        result = self.execute('name = input("Name: ")\nprint(name)', "CodeDev\n")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["output"], "Name: CodeDev\\n")
+        self.assertEqual(result["output"], "Name: CodeDev\n")
 
     def test_empty_line_is_a_valid_input_value(self):
-        result = self.execute('print(repr(input()))', "\\n")
+        result = self.execute('print(repr(input()))', "\n")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["output"], "''\\n")
+        self.assertEqual(result["output"], "''\n")
 
     def test_missing_input_raises_eof_error(self):
         result = self.execute('input()')
@@ -40,9 +40,9 @@ class PythonRunnerStdinTests(unittest.TestCase):
         self.assertIn("EOFError: EOF when reading a line", result["error"])
 
     def test_unicode_input_and_output(self):
-        result = self.execute('print(input())', "مرحبا\\n")
+        result = self.execute('print(input())', "مرحبا\n")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["output"], "مرحبا\\n")
+        self.assertEqual(result["output"], "مرحبا\n")
 
 
 if __name__ == "__main__":
