@@ -5,7 +5,9 @@ import sys
 import traceback
 
 
-def run_code(source, stdin_text="", filename="main.py"):
+def run_code(source, stdin_text="", filename="main.py", packages_path=""):
+    if packages_path and packages_path not in sys.path:
+        sys.path.insert(0, packages_path)
     output = io.StringIO()
     input_stream = io.StringIO(stdin_text)
 
