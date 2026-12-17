@@ -22,6 +22,24 @@ object DiscordLanguageAssets {
         "RUBY" -> "lang_ruby"
         "PHP" -> "lang_php"
         "SWIFT" -> "lang_swift"
+        "REACT" -> "lang_react"
+        "NODE", "NODEJS", "NODE.JS" -> "lang_nodejs"
+        "NEXT", "NEXTJS", "NEXT.JS" -> "lang_nextjs"
+        "THREE", "THREEJS", "THREE.JS" -> "lang_threejs"
         else -> null
+    }
+
+    /** Detect an installed browser framework from the project's package.json. */
+    fun frameworkKeyFor(projectFiles: Map<String, String>): String? {
+        val manifest = projectFiles.entries
+            .firstOrNull { it.key.substringAfterLast('/').equals("package.json", ignoreCase = true) }
+            ?.value ?: return null
+        return when {
+            Regex("[\"']next[\"']\\s*:").containsMatchIn(manifest) -> "lang_nextjs"
+            Regex("[\"']three[\"']\\s*:").containsMatchIn(manifest) -> "lang_threejs"
+            Regex("[\"']react[\"']\\s*:").containsMatchIn(manifest) -> "lang_react"
+            Regex("[\"']node[\"']\\s*:").containsMatchIn(manifest) -> "lang_nodejs"
+            else -> null
+        }
     }
 }
