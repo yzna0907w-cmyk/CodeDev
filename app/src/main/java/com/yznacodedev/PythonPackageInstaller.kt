@@ -28,7 +28,7 @@ object PythonPackageInstaller {
         var wheel: JSONObject? = null
         for (i in 0 until releases.length()) {
             val candidate = releases.getJSONObject(i)
-            if (candidate.optString("filename").endsWith("py3-none-any.whl")) { wheel = candidate; break }
+            if (candidate.optString("filename").endsWith("py3-none-any.whl") || candidate.optString("filename").endsWith("py2.py3-none-any.whl")) { wheel = candidate; break }
         }
         val selected = wheel ?: error("No universal py3-none-any wheel found for $canonicalName. Native/Android-specific packages are not supported.")
         val wheelUrl = URL(selected.getString("url"))
