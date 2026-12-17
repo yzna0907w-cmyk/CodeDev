@@ -1,4 +1,4 @@
-# CodeDev 1.1.3 — Early Access
+# CodeDev 1.1.4 — Early Access
 
 **Status: experimental preview. Not a stable release.**
 
@@ -19,7 +19,8 @@ This build is published so testers can evaluate the current Android app and repo
 - C/C++ offline operation has been verified in the CI Node/WASI environment, not yet verified end-to-end on a physical Android phone. The first on-device compiler runtime download requires internet and substantial temporary storage; after installation, cached runtime behavior must still be confirmed on the target device.
 - C++ exceptions are disabled in the current WASI build (`-fno-exceptions`). Code that relies on `throw`, `try`, or `catch` is not supported by this preview.
 - The WASI runner is sandboxed. It does not provide arbitrary Android filesystem access, process spawning, or network access.
-- Python runs through the embedded CPython runtime. HTML, CSS, and browser JavaScript run in Android WebView.
+- Python runs through the embedded CPython runtime; `input()` reads the supplied stdin lines and reports EOF correctly. HTML, CSS, and browser JavaScript run in Android WebView.
+- The remote runner forwards stdin to the selected Piston-compatible runtime and displays output with real line breaks and the exit code.
 - React, TypeScript, and Three.js are project-installed web libraries, not separate native compiler toolchains.
 - Rust, C#, Node.js, Go, Java, Kotlin, PHP, Ruby, Swift, Dart, Lua, SQL, and shell require a configured compatible remote compiler endpoint unless a local runtime is explicitly added later. The language list in the editor is not a claim that all these runtimes are installed.
 - Discord Rich Presence uses public HTTPS PNG artwork generated from the repository's SVG assets and published to the `discord-assets` branch. CI publishes and checks the assets; actual image rendering still needs confirmation in the Discord Android client on a physical device.
