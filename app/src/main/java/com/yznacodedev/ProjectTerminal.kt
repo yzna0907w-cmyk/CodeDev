@@ -88,9 +88,32 @@ object ProjectTerminal {
                         val name = lines.firstOrNull { it.startsWith("Name: ") }?.removePrefix("Name: ")
                         val version = lines.firstOrNull { it.startsWith("Version: ") }?.removePrefix("Version: ")
                         if (name == null) null else "$name ${version.orEmpty()}"
-                    }.distinct().sorted().joinToString("\\n")
+                    }.distinct().sorted().joinToString("\n")
                 }
-                else -> "Usage: pip install <package-name> | pip list"
+                "uninstall", "remove" -> {
+                    val requested = args.getOrNull(2) ?: error("Usage: pip uninstall <package-name>")
+                    val root = java.io.File(context.filesDir, "python-packages").canonicalFile
+                    val matches = if (root.exists()) root.walkTopDown().filter { it.isFile && it.name == "METADATA" }.filter { file ->
+                        file.readLines().firstOrNull { it.startsWith("Name: ") }?.removePrefix("Name: ")?.equals(requested, true) == true
+                    }.toList() else emptyList()
+                    if (matches.isEmpty()) "Package not found: $requested" else {
+                        matches.forEach { metadata ->
+                            val dist = metadata.parentFile
+                            val topLevel = java.io.File(dist, "top_level.txt")
+                            val names = if (topLevel.exists()) topLevel.readLines().filter { it.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) } else emptyList()
+                            val distName = dist.name
+                            val normalized = distName.substringBefore(".dist-info")
+                            val fallback = normalized.substringBeforeLast("-").replace('-', '_')
+                            (names.ifEmpty { listOf(fallback) }).forEach { packageName ->
+                                val target = java.io.File(root, packageName).canonicalFile
+                                if (target.path.startsWith(root.path + java.io.File.separator) && target.exists()) target.deleteRecursively()
+                            }
+                            dist.deleteRecursively()
+                        }
+                        "Uninstalled $requested"
+                    }
+                }
+                else -> "Usage: pip install <package-name> | pip list | pip uninstall <package-name>"
             }
             "npm" -> {
                 val action = args.getOrNull(1)?.lowercase() ?: error("Usage: npm install|list|uninstall <package>")
@@ -104,7 +127,7 @@ object ProjectTerminal {
                     "install", "i" -> {
                         val requested = args.drop(2)
                         require(requested.isNotEmpty()) { "Usage: npm install <package> [package...]" }
-                        requested.joinToString("\\n") { raw ->
+                        requested.joinToString("\n") { raw ->
                             val packageName = (if (raw.startsWith("@")) raw else raw.substringBefore('@')).lowercase()
                             val id = aliases[packageName] ?: error("Package '$raw' is not in CodeDev's pinned browser package catalog. Open Languages & libraries to see supported packages.")
                             val library = WebLibraryInstaller.catalog.first { it.id == id }
@@ -116,12 +139,12 @@ object ProjectTerminal {
                             manifest.put("name", manifest.optString("name", "codedev-project"))
                             manifest.put("dependencies", deps)
                             workspace.write("package.json", manifest.toString(2))
-                            "added ${library.id}@${library.version}\\n" + installed.joinToString("\\n")
+                            "added ${library.id}@${library.version}\\n" + installed.joinToString("\n")
                         }
                     }
                     "list", "ls" -> {
                         val installed = WebLibraryInstaller.catalog.filter { lib -> lib.files.all { it.path in workspace.listFiles() } }
-                        if (installed.isEmpty()) "No browser packages installed." else installed.joinToString("\\n") { "${it.id}@${it.version}" }
+                        if (installed.isEmpty()) "No browser packages installed." else installed.joinToString("\n") { "${it.id}@${it.version}" }
                     }
                     "uninstall", "remove", "rm" -> {
                         val raw = args.getOrNull(2) ?: error("Usage: npm uninstall <package>")
