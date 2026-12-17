@@ -183,7 +183,8 @@ private fun CodeDevApp() {
     var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
     var extractingArchive by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
-    var showCompiler by remember { mutableStateOf(false) }\n    var showTerminal by remember { mutableStateOf(false) }
+    var showCompiler by remember { mutableStateOf(false) }
+    var showTerminal by remember { mutableStateOf(false) }
     var activeDestination by remember { mutableStateOf("Editor") }
     var editorPresenceActive by remember { mutableStateOf(true) }
     var compilerEndpoint by remember { mutableStateOf("") }
@@ -692,7 +693,8 @@ private fun CodeDevApp() {
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("Project tools", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showCompiler = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Code Runner · Python locally / remote compilers", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }\n                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showTerminal = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Project Terminal · files / downloads / Python", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
+                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showCompiler = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Code Runner · Python locally / remote compilers", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
+                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showTerminal = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Project Terminal · files / downloads / Python", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
                         Text("Unpack a ZIP archive", color = foreground, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("Choose an archive and CodeDev will extract its folders and files directly into your current project.", color = subtle, fontSize = 13.sp, lineHeight = 20.sp)
                         Box(
@@ -948,7 +950,8 @@ private fun CodeDevApp() {
                 }
             }
         }
-        if (showTerminal) ProjectTerminalDialog(workspace = workspace, onDismiss = { showTerminal = false })\n        if (showCompiler) androidx.compose.ui.window.Dialog(
+        if (showTerminal) ProjectTerminalDialog(workspace = workspace, onDismiss = { showTerminal = false })
+        if (showCompiler androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
