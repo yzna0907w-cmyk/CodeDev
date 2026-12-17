@@ -70,10 +70,13 @@ jobs:
       - name: Build debug APK for device testing
         run: gradle --no-daemon assembleDebug
 
-      - name: Export Discord artwork as PNG
+      - name: Install generated artwork pack when uploaded
         run: |
-          python -m pip install --disable-pip-version-check CairoSVG
-          python discord-assets/export_png.py
+          python -m pip install --disable-pip-version-check Pillow CairoSVG
+          python scripts/install_artwork_pack.py
+
+      - name: Export Discord artwork as PNG
+        run: python discord-assets/export_png.py
 
       - name: Publish Discord artwork to public asset branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -113,7 +116,7 @@ jobs:
   publish_early_access:
     name: Publish CodeDev Early Access
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('artwork/CodeDev_Artwork_Pack.zip') != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout verified source
@@ -127,13 +130,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.1.2-early-access"
+          TAG="v1.1.3-early-access"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Early Access release already exists; leaving it unchanged."
             exit 0
           fi
           gh release create "$TAG" "release/app-debug.apk" \
             --target "$GITHUB_SHA" \
-            --title "CodeDev 1.1.2 — Early Access" \
+            --title "CodeDev 1.1.3 — Early Access" \
             --prerelease \
             --notes-file docs/EARLY_ACCESS.md
