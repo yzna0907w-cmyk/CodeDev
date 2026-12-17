@@ -14,6 +14,13 @@ class DiscordLanguageAssetsTest {
     }
 
     @Test
+    fun mapsFrameworkDependenciesToTheirOwnArtwork() {
+        assertEquals("lang_react", DiscordLanguageAssets.frameworkKeyFor(mapOf("package.json" to """{"dependencies":{"react":"^18.0.0"}}""")))
+        assertEquals("lang_nextjs", DiscordLanguageAssets.frameworkKeyFor(mapOf("package.json" to """{"dependencies":{"next":"^15.0.0"}}""")))
+        assertEquals("lang_threejs", DiscordLanguageAssets.frameworkKeyFor(mapOf("package.json" to """{"dependencies":{"three":"^0.160.0"}}""")))
+    }
+
+    @Test
     fun textUsesDefaultAppArtwork() {
         assertNull(DiscordLanguageAssets.keyFor("TEXT"))
     }
