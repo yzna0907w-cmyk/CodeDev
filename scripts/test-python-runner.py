@@ -52,10 +52,10 @@ class PythonRunnerStdinTests(unittest.TestCase):
     def test_installed_package_directory_is_added_to_import_path(self):
         import tempfile
         with tempfile.TemporaryDirectory() as packages:
-            Path(packages, "codedev_sample.py").write_text("VALUE = 42\\n", encoding="utf-8")
-            result = json.loads(RUNNER.run_code("import codedev_sample\\nprint(codedev_sample.VALUE)", "", "main.py", packages))
+            Path(packages, "codedev_sample.py").write_text("VALUE = 42\n", encoding="utf-8")
+            result = json.loads(RUNNER.run_code("import codedev_sample\nprint(codedev_sample.VALUE)", "", "main.py", packages))
         self.assertTrue(result["ok"])
-        self.assertEqual(result["output"], "42\\n")
+        self.assertEqual(result["output"], "42\n")
 
 
 if __name__ == "__main__":
