@@ -22,7 +22,7 @@ object LocalPythonRunner {
 
         val raw = Python.getInstance()
             .getModule("codedev_runner")
-            .callAttr("run_code", source, stdin, filename)
+            .callAttr("run_code", source, stdin, filename, java.io.File(context.filesDir, "python-packages").absolutePath)
             .toString()
         val result = JSONObject(raw)
         return LocalExecutionResult(
