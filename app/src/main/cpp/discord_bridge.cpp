@@ -12,6 +12,13 @@ std::unique_ptr<discordpp::Client> gClient;
 std::string gLastStatus = "Discord presence is inactive";
 std::time_t gSessionStart = 0;
 
+std::string imageUrl(const std::string& imageKey) {
+    if (imageKey.empty()) return {};
+    if (imageKey.rfind("https://", 0) == 0) return imageKey;
+    if (imageKey.find('/') != std::string::npos || imageKey.find('\\\\') != std::string::npos) return {};
+    return "https://raw.githubusercontent.com/yzna0907w-cmyk/CodeDev/discord-assets/" + imageKey + ".png";
+}
+
 std::string fromJava(JNIEnv* env, jstring value) {
     if (value == nullptr) return {};
     const char* chars = env->GetStringUTFChars(value, nullptr);
@@ -56,7 +63,7 @@ Java_com_yznacodedev_DiscordPresenceBridge_nativeUpdatePresence(
     if (!detailsText.empty()) activity.SetDetails(detailsText);
     if (!stateText.empty()) activity.SetState(stateText);
     discordpp::ActivityAssets assets;
-    if (!largeImageText.empty()) assets.SetLargeImage(largeImageText);
+    const std::string largeImageUrl = imageUrl(largeImageText);\n    if (!largeImageUrl.empty()) assets.SetLargeImage(largeImageUrl);
     if (!largeTextText.empty()) assets.SetLargeText(largeTextText);
     if (!smallImageText.empty()) {
         assets.SetSmallImage(smallImageText);
