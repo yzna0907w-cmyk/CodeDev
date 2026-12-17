@@ -61,7 +61,7 @@ fun ProjectTerminalDialog(
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("Terminal", color = Color.White, fontSize = 21.sp)
-                        Text("PROJECT WORKSPACE · HTTPS DOWNLOADS", color = Color(0xFF999999), fontSize = 9.sp)
+                        Text("PROJECT WORKSPACE · PYTHON + WEB PACKAGES", color = Color(0xFF999999), fontSize = 9.sp)
                     }
                     TextButton(onClick = { if (!busy) onDismiss() }) { Text("Close", color = Color.White) }
                 }
@@ -115,7 +115,7 @@ fun ProjectTerminalDialog(
                 ) { Text(if (busy) "Running…" else "Run command") }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "This terminal works inside the project only. It is not a full Linux shell or Termux.",
+                    "pip supports verified standalone pure-Python wheels. npm installs the pinned browser libraries. This is a project terminal, not a full Linux shell.",
                     color = Color(0xFF888888),
                     fontSize = 10.sp
                 )
