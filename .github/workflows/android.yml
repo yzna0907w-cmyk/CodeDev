@@ -116,17 +116,28 @@ jobs:
   publish_early_access:
     name: Publish CodeDev Early Access
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('artwork/CodeDev_Artwork_Pack.zip') != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout verified source
         uses: actions/checkout@v4
+      - name: Check artwork pack upload
+        id: artwork_gate
+        run: |
+          if [ -f artwork/CodeDev_Artwork_Pack.zip ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Waiting for the generated artwork ZIP; no release will be published."
+          fi
       - name: Download verified debug APK
+        if: steps.artwork_gate.outputs.ready == 'true'
         uses: actions/download-artifact@v4
         with:
           name: CodeDev-debug-test-apk
           path: release
       - name: Publish one-time Early Access prerelease
+        if: steps.artwork_gate.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
