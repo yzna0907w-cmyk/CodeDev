@@ -1427,16 +1427,17 @@ private fun CodeDevApp() {
             .substring(0, editor.selection.start.coerceIn(0, editor.text.length))
             .count { it == '\n' } + 1
         LaunchedEffect(
-            fileName, language, cursorLine, activeDestination, editorPresenceActive,
+            fileName, displayFileName, language, cursorLine, activeDestination, editorPresenceActive,
             projectFiles.size, showPreview, showCompiler, compilerBusy, extractingArchive, compilerRuntimes.size
         ) {
-            delay(450)
-            val editing = editorPresenceActive && activeDestination == "Editor" &&
-                !showPreview && !showCompiler && language != CodeLanguage.TEXT
-            val languageAsset = if (editing) DiscordLanguageAssets.keyFor(language.name) else null
+            delay(350)
+            val editorOpen = editorPresenceActive && activeDestination == "Editor" &&
+                !showPreview && !showCompiler
+            val editingLanguage = editorOpen && language != CodeLanguage.TEXT
+            val languageAsset = if (editingLanguage) DiscordLanguageAssets.keyFor(language.name) else null
             val largeAsset = languageAsset ?: "codedev"
             val details = when {
-                editing -> "Editing " + fileName.takeLast(108)
+                editorOpen -> "Editing " + displayFileName
                 showPreview -> "Previewing web project"
                 showCompiler && compilerBusy -> "Running a project"
                 showCompiler -> "Code runner"
@@ -1447,7 +1448,7 @@ private fun CodeDevApp() {
                 else -> "Code workspace"
             }
             val presenceState = when {
-                editing -> language.label + " • Line " + cursorLine
+                editorOpen -> language.label + " • " + displayFileName + " • Line " + cursorLine
                 showPreview -> "HTML · CSS · JavaScript preview"
                 showCompiler && compilerBusy -> "Compiling and running"
                 showCompiler -> "Local and remote runtimes"
