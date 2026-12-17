@@ -1319,7 +1319,7 @@ private fun CodeDevApp() {
                                                 stdin = compilerStdin
                                             )
                                         }
-                                        compilerOutput = result.output + "\\n\\nExit code: " + (result.exitCode?.toString() ?: "unknown")
+                                        compilerOutput = result.output + "\n\nExit code: " + (result.exitCode?.toString() ?: "unknown")
                                         status = if (result.succeeded) "Program finished successfully" else "Program finished with errors"
                                     } catch (error: Exception) {
                                         compilerError = error.message ?: "Execution failed"
