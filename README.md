@@ -31,13 +31,13 @@ The preview blocks external navigation and external network resource requests. T
 
 CodeDev includes the official Discord Social SDK 1.11.24259 AAR and a C++/JNI bridge for Android Rich Presence. The registered application ID is `1580248222146756711`. The integration uses the SDK's unauthenticated Android RPC presence path: it does not request OAuth login and does not use a bot token or selfbot.
 
-Rich Presence is updated automatically when the user opens a source file or edits code; no Discord login prompt, Enable button, or bot token is required. The activity follows active editing: the large image is the current language asset and the small image is the CodeDev asset. The details line shows the project-relative file path and the state line shows the language and cursor line. After two minutes without editor activity, only the CodeDev image is shown. Upload the image keys in `discord-assets/` to the Discord Developer Portal before expecting custom artwork.
+Rich Presence is updated automatically when the user opens a source file or edits code; no Discord login prompt, Enable button, or bot token is required. The activity follows active editing: the large image is the current language PNG and the small image is the CodeDev PNG. The native bridge converts the short image keys into public HTTPS URLs hosted from the repository's `discord-assets` branch, so no manual Art Assets upload is required. The details line shows the project-relative file path and the state line shows the language and cursor line. After two minutes without editor activity, only the CodeDev image is shown.
 
 The native bridge is compiled through CMake and Android NDK using the SDK's Prefab package. CI verifies that the native library links and that the APK packages successfully. Actual presence delivery still needs to be checked on a device with the Discord Android app installed.
 
 ## Development builds and Early Access
 
-GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.1 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
+GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.2 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
 
 Early Access is experimental. C/C++ compilation and execution are verified in the CI Node/WASI environment, but offline installation, cached-runtime behavior, and actual app execution still need physical Android device testing. C++ exceptions are disabled in this preview. The APK is a debug build, not a production-signed Play Store package. See [Early Access limitations and installation notes](docs/EARLY_ACCESS.md).
 
