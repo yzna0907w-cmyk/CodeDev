@@ -951,7 +951,7 @@ private fun CodeDevApp() {
             }
         }
         if (showTerminal) ProjectTerminalDialog(workspace = workspace, onDismiss = { showTerminal = false })
-        if (showCompiler androidx.compose.ui.window.Dialog(
+        if (showCompiler) androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
