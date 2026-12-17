@@ -1434,7 +1434,8 @@ private fun CodeDevApp() {
             val editorOpen = editorPresenceActive && activeDestination == "Editor" &&
                 !showPreview && !showCompiler
             val editingLanguage = editorOpen && language != CodeLanguage.TEXT
-            val languageAsset = if (editingLanguage) DiscordLanguageAssets.keyFor(language.name) else null
+            val frameworkAsset = if (editingLanguage) DiscordLanguageAssets.frameworkKeyFor(workspace.readAll()) else null
+            val languageAsset = if (editingLanguage) frameworkAsset ?: DiscordLanguageAssets.keyFor(language.name) else null
             val largeAsset = languageAsset ?: "codedev"
             val details = when {
                 editorOpen -> "Editing " + displayFileName
