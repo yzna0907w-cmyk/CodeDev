@@ -14,8 +14,8 @@ android {
         applicationId = "com.yznacodedev"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.1.5-early-access"
+        versionCode = 8
+        versionName = "1.1.6-early-access"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
