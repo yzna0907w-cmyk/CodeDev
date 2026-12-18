@@ -181,6 +181,7 @@ private fun CodeDevApp() {
     var runBusy by remember { mutableStateOf(false) }
     var previewRevision by remember { mutableStateOf(0) }
     var previewHtml by remember { mutableStateOf("") }
+    var previewBasePath by remember { mutableStateOf("") }
     var terminalOutput by remember { mutableStateOf("CodeDev Project Terminal\nType help to see available commands.\n") }
     var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
     var extractingArchive by remember { mutableStateOf(false) }
@@ -353,9 +354,13 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                 withContext(Dispatchers.IO) {
                     val project = workspace.readAll().toMutableMap()
                     project[fileName] = code
-                    WebPreviewBuilder.buildProjectPreview(fileName, project)
+                    WebPreviewBuilder.buildProjectPreview(fileName, project) to
+                        WebPreviewBuilder.previewBasePath(fileName, project)
                 }
-            }.onSuccess { previewHtml = it }
+            }.onSuccess {
+                previewHtml = it.first
+                previewBasePath = it.second
+            }
                 .onFailure { status = "Preview build failed: ${it.localizedMessage ?: "unknown error"}" }
         }
     }
@@ -757,7 +762,7 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                 if (html.isNotBlank() && web.tag != "$previewRevision:${html.hashCode()}") {
                                     web.tag = "$previewRevision:${html.hashCode()}"
                                     web.loadDataWithBaseURL(
-                                        "https://codedev.local/?refresh=$previewRevision",
+                                        "https://codedev.local/$previewBasePath?refresh=$previewRevision",
                                         html,
                                         "text/html",
                                         "UTF-8",
