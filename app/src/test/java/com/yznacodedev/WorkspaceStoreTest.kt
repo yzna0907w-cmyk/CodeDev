@@ -36,4 +36,14 @@ class WorkspaceStoreTest {
         assertEquals(setOf("index.html", "script.js", "style.css"), store.listFiles().toSet())
         assertTrue(store.read("index.html").contains("style.css"))
     }
+
+    @Test
+    fun readsBinaryProjectAssetsWithoutChangingTheirBytes() {
+        val folder = TemporaryFolder()
+        folder.create()
+        val store = WorkspaceStore(File(folder.root, "workspace"))
+        val expected = byteArrayOf(0, 1, 2, 3, -1)
+        store.writeBytes("assets/pixel.bin", expected)
+        assertTrue(store.readBytes("assets/pixel.bin").contentEquals(expected))
+    }
 }
