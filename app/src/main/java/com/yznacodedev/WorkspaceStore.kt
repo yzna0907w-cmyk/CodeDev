@@ -22,6 +22,12 @@ class WorkspaceStore(rootDirectory: File) {
         return file.readText(Charsets.UTF_8)
     }
 
+    fun readBytes(path: String): ByteArray {
+        val file = resolve(path)
+        check(file.isFile) { "File does not exist: $path" }
+        return file.readBytes()
+    }
+
     fun readAll(): Map<String, String> = listFiles().associateWith(::read)
 
     fun write(path: String, content: String) {
