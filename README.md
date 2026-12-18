@@ -12,9 +12,9 @@ CodeDev is a native Android code editor built with Kotlin and Jetpack Compose.
 - Toggle between dark and light editor themes.
 - Recognises HTML, CSS, JavaScript, TypeScript, Python, Java, Kotlin, Rust, Go, C, C++, JSON, SQL, Shell, Ruby, PHP and Swift source extensions.
 - Lightweight syntax highlighting, line numbers and manual contextual completions.
-- A compact bottom navigation bar provides direct access to Editor, Files, Run and Code Runner.
+- A compact, horizontally scrollable bottom navigation keeps Terminal and Settings at the left, followed by Editor, Files, Tools and Languages.
 - An embedded CPython 3.11 runtime executes Python files locally on supported Android devices, without a compiler server or internet connection.
-- A Language Manager separates local engines, downloadable browser libraries and remote compiler runtimes.\n- A workspace Project Terminal supports project file commands, bounded HTTPS downloads, local Python execution, `pip install` for verified standalone universal pure-Python wheels, and `npm install/list/uninstall` for pinned browser libraries. Python packages are stored in app-private storage; browser packages are stored under the project `vendor/` directory.
+- A Language Manager separates local engines, downloadable browser libraries and remote compiler runtimes.\n- A dedicated Project Terminal screen supports project file commands, bounded HTTPS downloads, local Python execution, `pip install` for verified standalone universal pure-Python wheels, and `npm install/list/uninstall` for pinned browser libraries. Python packages are stored in app-private storage; browser packages are stored under the project `vendor/` directory.
 - Suggestions are inserted only when tapped; CodeDev does not silently rewrite source.
 
 ## Running web projects
@@ -37,7 +37,7 @@ The native bridge is compiled through CMake and Android NDK using the SDK's Pref
 
 ## Development builds and Early Access
 
-GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.6 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
+GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.7 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
 
 Early Access is experimental. C/C++ compilation and execution are verified in the CI Node/WASI environment, but offline installation, cached-runtime behavior, and actual app execution still need physical Android device testing. C++ exceptions are disabled in this preview. The APK is a debug build, not a production-signed Play Store package. See [Early Access limitations and installation notes](docs/EARLY_ACCESS.md).
 
