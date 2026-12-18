@@ -347,6 +347,10 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
     }
 
     val suggestions = remember(code, editor.selection, language) { completionSuggestions(code, editor.selection.start, language) }
+    val completionPrefix = remember(code, editor.selection) {
+        val cursor = editor.selection.start.coerceIn(0, code.length)
+        Regex("[A-Za-z-]*$").find(code.substring(0, cursor))?.value.orEmpty()
+    }
 
     LaunchedEffect(activeDestination, fileName, code, previewRevision, projectFiles.size) {
         if (activeDestination == "Preview") {
@@ -641,6 +645,26 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                         TextButton(onClick = { saveFile.launch(fileName.substringAfterLast('/')) }) { Text("Export", fontSize = 11.sp) }
                                         if (language in setOf(CodeLanguage.HTML, CodeLanguage.CSS, CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT)) {
                                             TextButton(onClick = { activeDestination = "Preview"; showPreview = true; previewRevision++ }) { Text("Preview", fontSize = 11.sp) }
+                                        }
+                                    }
+                                }
+                                if (completionPrefix.isNotEmpty() && suggestions.isNotEmpty()) {
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                                            .padding(horizontal = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        suggestions.forEach { suggestion ->
+                                            TextButton(
+                                                onClick = {
+                                                    val cursor = editor.selection.start.coerceIn(0, code.length)
+                                                    val start = cursor - completionPrefix.length
+                                                    val updated = code.replaceRange(start, cursor, suggestion)
+                                                    updateEditor(androidx.compose.ui.text.input.TextFieldValue(updated, TextRange(start + suggestion.length)))
+                                                    status = "Suggestion inserted"
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            ) { Text(suggestion, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
                                         }
                                     }
                                 }
