@@ -536,8 +536,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                             "Tools" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                             "Languages" -> HeaderAction("Run settings") { showCompiler = true }
                             "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") }
-                            "Terminal" -> HeaderAction("Clear status") { status = "Terminal ready" }
-                            "Preview" -> HeaderAction("Refresh") { previewRevision++ }
                         }
                     }
                 }
