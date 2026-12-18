@@ -824,7 +824,24 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                         theme = themeChoice,
                         installedPaths = projectFiles.toSet(),
                         busy = compilerBusy,
-                        message = libraryStatus,
+                        cppInstalled = cppToolchainInstalled,
+                        cppBusy = cppToolchainBusy,
+                        message = libraryStatus.ifBlank { cppToolchainMessage },
+                        onInstallCpp = {
+                            compilerScope.launch {
+                                cppToolchainBusy = true
+                                cppToolchainMessage = "Downloading and checking the offline Clang toolchain…"
+                                try {
+                                    val expanded = withContext(Dispatchers.IO) { CppWasmToolchainInstaller.install(context) }
+                                    cppToolchainInstalled = CppWasmToolchainInstaller.isInstalled(context)
+                                    cppToolchainMessage = if (expanded > 0) "C/C++ compiler installed · \${expanded / (1024 * 1024)} MB extracted" else "C/C++ compiler is already installed."
+                                } catch (error: Exception) {
+                                    cppToolchainMessage = "Install failed: " + (error.message ?: "unknown error")
+                                } finally {
+                                    cppToolchainBusy = false
+                                }
+                            }
+                        },
                         onOpenRunner = { showCompiler = true },
                         onInstall = { library ->
                             compilerScope.launch {
