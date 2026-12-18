@@ -1628,6 +1628,14 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
             listOf("log", "info", "warn", "error", "debug", "table", "group", "time")
         language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("document.") ->
             listOf("querySelector", "querySelectorAll", "getElementById", "createElement", "addEventListener", "body", "head", "title")
+        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("Math.") ->
+            listOf("abs", "ceil", "floor", "max", "min", "pow", "random", "round", "sqrt", "trunc")
+        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("Array.") ->
+            listOf("from", "isArray", "of")
+        language in setOf(CodeLanguage.C, CodeLanguage.CPP) && preceding.trimEnd().endsWith("std::") ->
+            listOf("cout", "cin", "cerr", "string", "vector", "array", "map", "unordered_map", "sort", "move")
+        language == CodeLanguage.PYTHON && preceding.trimEnd().endsWith("math.") ->
+            listOf("sqrt", "ceil", "floor", "pi", "sin", "cos", "tan", "factorial")
         language == CodeLanguage.PYTHON && preceding.trimEnd().endsWith("self.") ->
             Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(code).map { it.value }.distinct().toList()
         language == CodeLanguage.CSS && preceding.substringAfterLast('{').contains(':').not() ->
@@ -1636,7 +1644,8 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
     }
     val identifiers = Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(before).map { it.value }.toList().asReversed()
     val all = (contextCandidates + identifiers + candidates).distinct()
-    val source = if (prefix.isEmpty() && contextCandidates.isNotEmpty()) contextCandidates else all
+    if (prefix.isEmpty() && contextCandidates.isEmpty()) return emptyList()
+    val source = if (prefix.isEmpty()) contextCandidates else all
     return source.filter { prefix.isEmpty() || it.startsWith(prefix, ignoreCase = true) }
         .filterNot { prefix.isNotEmpty() && it.equals(prefix, ignoreCase = true) }
         .take(7)
