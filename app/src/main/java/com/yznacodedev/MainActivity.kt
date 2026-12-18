@@ -320,7 +320,7 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
     val suggestions = remember(code, editor.selection, language) { completionSuggestions(code, editor.selection.start, language) }
     val completionPrefix = remember(code, editor.selection) {
         val cursor = editor.selection.start.coerceIn(0, code.length)
-        Regex("[A-Za-z-]*$").find(code.substring(0, cursor))?.value.orEmpty()
+        Regex("[A-Za-z_][A-Za-z0-9_]*$").find(code.substring(0, cursor))?.value.orEmpty()
     }
 
     LaunchedEffect(activeDestination, fileName, code, previewRevision, projectFiles.size) {
@@ -599,7 +599,7 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                 )
                             }
                             Column(Modifier.weight(1f).fillMaxHeight()) {
-                                if (completionPrefix.isNotEmpty() && suggestions.isNotEmpty()) {
+                                if (suggestions.isNotEmpty()) {
                                     Row(
                                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                                             .padding(horizontal = 8.dp),
@@ -1612,7 +1612,7 @@ private fun HeaderAction(label: String, primary: Boolean = false, onClick: () ->
 
 private fun completionSuggestions(code: String, cursor: Int, language: CodeLanguage): List<String> {
     val before = code.substring(0, cursor.coerceIn(0, code.length))
-    val prefix = Regex("[A-Za-z-]*$").find(before)?.value.orEmpty().lowercase()
+    val prefix = Regex("[A-Za-z_][A-Za-z0-9_]*$").find(before)?.value.orEmpty()
     val candidates = when (language) {
         CodeLanguage.HTML -> listOf("html", "head", "body", "main", "header", "footer", "section", "div", "span", "p", "h1", "h2", "button", "a", "img", "script", "style", "link", "meta", "class", "id", "href", "src", "alt")
         CodeLanguage.CSS -> listOf("display", "flex", "grid", "color", "background", "padding", "margin", "border", "border-radius", "font-size", "font-family", "width", "height", "gap", "align-items", "justify-content", "position", "hover", "transition", "transform")
@@ -1648,7 +1648,8 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
     }
     val identifiers = Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(before).map { it.value }.toList().asReversed()
     val all = (contextCandidates + identifiers + candidates).distinct()
-    return all.filter { prefix.isNotEmpty() && it.startsWith(prefix, ignoreCase = true) }
-        .filterNot { it.equals(prefix, ignoreCase = true) }
+    val source = if (prefix.isEmpty() && contextCandidates.isNotEmpty()) contextCandidates else all
+    return source.filter { prefix.isEmpty() || it.startsWith(prefix, ignoreCase = true) }
+        .filterNot { prefix.isNotEmpty() && it.equals(prefix, ignoreCase = true) }
         .take(7)
 }
