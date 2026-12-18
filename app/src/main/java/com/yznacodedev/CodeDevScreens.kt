@@ -105,6 +105,27 @@ fun CodeDevLanguagesScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 760.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Text("Languages & libraries", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Editing support and execution engines are different. This page shows what is actually available.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
+        Column(
+            Modifier.fillMaxWidth().background(surface, RoundedCornerShape(14.dp))
+                .border(1.dp, line, RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("HOW TO INSTALL LANGUAGES & TOOLS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+            Text("1 · Ready to use", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("HTML, CSS, JavaScript and Python are already included. Create a file with the matching extension and press Run. No language download is needed.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+            Divider(color = line)
+            Text("2 · C / C++ offline compiler", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Open Code Runner → choose C or C++ → Install C/C++ Offline Compiler. The first install downloads the compiler into CodeDev private storage. It is a large optional download; keep enough free space and use Wi-Fi.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+            Divider(color = line)
+            Text("3 · TypeScript, React, Three.js and web libraries", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Scroll to Project Libraries and tap Install beside the tool you need. Files are added to the current project under vendor/. React projects usually need React + ReactDOM and Babel; TypeScript preview needs the TypeScript Compiler library.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+            Divider(color = line)
+            Text("4 · Rust, Java, Kotlin, Go and other remote languages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("These are not downloaded as phone compilers. Open Code Runner → Load languages → select an available version → enter optional input → Run Online. Internet and a compatible compiler provider are required. You can configure your own Piston-compatible endpoint there.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+            Divider(color = line)
+            Text("5 · Python packages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Open Terminal and use pip install package-name. This currently accepts standalone pure-Python wheels only; packages needing native code or extra dependencies may not install.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+        }
         Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp)).border(1.dp, line, RoundedCornerShape(13.dp)).clickable(onClick = onOpenRunner).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Code Runner", color = foreground, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -134,7 +155,7 @@ fun CodeDevLanguagesScreen(
         }
         Divider(color = line)
         Text("PROJECT LIBRARIES", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Pinned browser packages download only when you tap Install. Files are stored in this project under vendor/ and work offline after download.", color = subtle, fontSize = 11.sp, lineHeight = 17.sp)
+        Text("Choose only the libraries your project uses. Tap Install once; CodeDev downloads the pinned version into this project vendor/ folder. Installed files stay with this project and can be used offline.", color = subtle, fontSize = 11.sp, lineHeight = 17.sp)
         WebLibraryInstaller.catalog.forEach { library ->
             val installed = library.files.all { it.path in installedPaths }
             Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
