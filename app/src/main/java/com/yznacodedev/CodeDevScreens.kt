@@ -118,13 +118,13 @@ fun CodeDevLanguagesScreen(
             Text("HTML, CSS, JavaScript and Python are already included. Create a file with the matching extension and press Run. No language download is needed.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
             Divider(color = line)
-            Text("3 · TypeScript, React, Three.js and web libraries", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("2 · TypeScript, React, Three.js and web libraries", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Scroll to Project Libraries and tap Install beside the tool you need. Files are added to the current project under vendor/. React projects usually need React + ReactDOM and Babel; TypeScript preview needs the TypeScript Compiler library.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
-            Text("4 · Other native languages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("3 · Other native languages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Rust, Go, Java, Kotlin and similar languages currently use an online compiler when a matching version is available. They are not installed as local phone compilers in this build.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
-            Text("5 · Python packages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("4 · Python packages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Open Terminal and use pip install package-name. This currently accepts standalone pure-Python wheels only; packages needing native code or extra dependencies may not install.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
         }
         Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp)).border(1.dp, line, RoundedCornerShape(13.dp)).clickable(onClick = onOpenRunner).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +153,7 @@ fun CodeDevLanguagesScreen(
             val (state, stateColor) = when (capability.mode) {
                 ExecutionMode.LOCAL -> "Runs locally" to Color(0xFF55C7A5)
                 ExecutionMode.WEB_LIBRARY -> "Install project tools" to accent
-                ExecutionMode.REMOTE_ENDPOINT -> "Online runner · live catalog" to Color(0xFF55C7A5)
+                ExecutionMode.REMOTE_ENDPOINT -> if (capability.language in setOf("C", "C++")) "Offline pack available" to accent else "Online only · when listed" to subtle
                 ExecutionMode.EDITOR_ONLY -> "Editor support" to subtle
             }
             Column(
