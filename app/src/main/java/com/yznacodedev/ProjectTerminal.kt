@@ -119,7 +119,7 @@ object ProjectTerminal {
             "npm" -> {
                 val action = args.getOrNull(1)?.lowercase() ?: error("Usage: npm install|list|uninstall <package>")
                 val aliases = mapOf(
-                    "react" to "react", "three" to "three", "typescript" to "typescript",
+                    "react" to "react", "react-dom" to "react", "three" to "three", "typescript" to "typescript",
                     "babel" to "babel", "@babel/standalone" to "babel", "vue" to "vue",
                     "alpinejs" to "alpine", "alpine" to "alpine", "lucide" to "lucide",
                     "lodash" to "lodash", "axios" to "axios"
