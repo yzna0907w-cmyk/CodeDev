@@ -93,8 +93,11 @@ fun CodeDevLanguagesScreen(
     theme: String,
     installedPaths: Set<String>,
     busy: Boolean,
+    cppInstalled: Boolean,
+    cppBusy: Boolean,
     message: String,
     onInstall: (WebLibrary) -> Unit,
+    onInstallCpp: () -> Unit,
     onOpenRunner: () -> Unit
 ) {
     val foreground = if (theme == "light") Color(0xFF17212B) else Color(0xFFF4EFF8)
@@ -114,14 +117,12 @@ fun CodeDevLanguagesScreen(
             Text("1 · Ready to use", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("HTML, CSS, JavaScript and Python are already included. Create a file with the matching extension and press Run. No language download is needed.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
-            Text("2 · C / C++ offline compiler", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text("Open Code Runner → choose C or C++ → Install C/C++ Offline Compiler. The first install downloads the compiler into CodeDev private storage. It is a large optional download; keep enough free space and use Wi-Fi.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
             Text("3 · TypeScript, React, Three.js and web libraries", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Scroll to Project Libraries and tap Install beside the tool you need. Files are added to the current project under vendor/. React projects usually need React + ReactDOM and Babel; TypeScript preview needs the TypeScript Compiler library.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
-            Text("4 · Rust, Java, Kotlin, Go and other remote languages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text("These are not downloaded as phone compilers. Open Code Runner → Load languages → select an available version → enter optional input → Run Online. Internet and a compatible compiler provider are required. You can configure your own Piston-compatible endpoint there.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+            Text("4 · Other native languages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Rust, Go, Java, Kotlin and similar languages currently use an online compiler when a matching version is available. They are not installed as local phone compilers in this build.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
             Divider(color = line)
             Text("5 · Python packages", color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Open Terminal and use pip install package-name. This currently accepts standalone pure-Python wheels only; packages needing native code or extra dependencies may not install.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
@@ -133,6 +134,20 @@ fun CodeDevLanguagesScreen(
             }
             Text("OPEN →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
+        Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(13.dp)).border(1.dp, line, RoundedCornerShape(13.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("C / C++ offline compiler", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Real Clang WebAssembly toolchain · runs on this device after installation.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text(if (cppInstalled) "Installed · offline ready" else "Optional download · about 90 MB compressed · 180 MB free space required", color = if (cppInstalled) Color(0xFF55C7A5) else subtle, fontSize = 9.sp)
+                }
+                TextButton(enabled = !busy && !cppBusy && !cppInstalled, onClick = onInstallCpp) {
+                    Text(when { cppInstalled -> "Installed"; cppBusy -> "Installing…"; else -> "Install" })
+                }
+            }
+            Text("Python is already bundled. HTML, CSS and browser JavaScript run locally. TypeScript, React and Three.js install as project libraries below. Rust, Go, Java, Kotlin and the other listed remote languages are not local compiler downloads yet; they run only when a compatible online compiler is available.", color = subtle, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+        Divider(color = line)
         Text("LANGUAGE SUPPORT", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         CompilerCapabilities.all.forEach { capability ->
             val (state, stateColor) = when (capability.mode) {
@@ -168,9 +183,9 @@ fun CodeDevLanguagesScreen(
             }
         }
         Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Native compiler toolchains · offline mode", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("C and C++ have an optional on-device Clang toolchain that can be installed from Code Runner and used offline. Other native languages use the live online compiler catalog when a matching runtime exists, or a custom compiler endpoint.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
-            TextButton(onClick = onOpenRunner) { Text("Configure compiler endpoint") }
+            Text("Online compiler connection", color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Connect a Piston-compatible compiler server to use additional language versions online. Your source is sent only when you choose Run Online.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
+            TextButton(onClick = onOpenRunner) { Text("Configure online compiler") }
         }
         if (message.isNotBlank()) Text(message, color = accent, fontSize = 11.sp, lineHeight = 16.sp)
         Text("TypeScript and TSX preview use the installed TypeScript compiler. React JSX uses Babel Standalone plus React/ReactDOM. Three.js is available as a local script for WebGL scenes. Browser libraries are project dependencies, not native Android compilers.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
