@@ -11,7 +11,7 @@ import org.json.JSONObject
 object ProjectTerminal {
     private const val MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024
 
-    fun execute(context: Context, workspace: WorkspaceStore, rawCommand: String): String {
+    fun execute(context: Context, workspace: WorkspaceStore, rawCommand: String, stdin: String = ""): String {
         val args = tokenize(rawCommand.trim())
         if (args.isEmpty()) return ""
         return when (args[0].lowercase()) {
@@ -63,7 +63,7 @@ object ProjectTerminal {
             "python" -> {
                 val path = args.getOrNull(1) ?: error("Usage: python <file.py>")
                 require(path.endsWith(".py", true)) { "Only .py files can be run with this command." }
-                val result = LocalPythonRunner.execute(context, workspace.read(path), filename = path)
+                val result = LocalPythonRunner.execute(context, workspace.read(path), stdin = stdin, filename = path)
                 buildString {
                     if (result.output.isNotBlank()) append(result.output.trimEnd())
                     if (result.error.isNotBlank()) {
@@ -129,7 +129,7 @@ object ProjectTerminal {
                         val requested = args.drop(2)
                         require(requested.isNotEmpty()) { "Usage: npm install <package> [package...]" }
                         requested.joinToString("\n") { raw ->
-                            val packageName = (if (raw.startsWith("@")) raw else raw.substringBefore('@')).lowercase()
+                            val packageName = (if (raw.startsWith("@")) raw.substringBeforeLast('@').takeIf { raw.count { ch -> ch == '@' } > 1 } ?: raw else raw.substringBefore('@')).lowercase()
                             val id = aliases[packageName] ?: error("Package '$raw' is not in CodeDev's pinned browser package catalog. Open Languages & libraries to see supported packages.")
                             val library = WebLibraryInstaller.catalog.first { it.id == id }
                             val installed = WebLibraryInstaller.install(library, workspace)
@@ -140,7 +140,7 @@ object ProjectTerminal {
                             manifest.put("name", manifest.optString("name", "codedev-project"))
                             manifest.put("dependencies", deps)
                             workspace.write("package.json", manifest.toString(2))
-                            "added ${library.id}@${library.version}\\n" + installed.joinToString("\n")
+                            "added ${library.id}@${library.version}\n" + installed.joinToString("\n")
                         }
                     }
                     "list", "ls" -> {
