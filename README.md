@@ -8,19 +8,18 @@ CodeDev is a native Android code editor built with Kotlin and Jetpack Compose.
 - Open project files as tabs and create nested paths such as src/main.js.
 - Automatic local saving while editing, plus explicit project save.
 - Import and export files through Android's document picker.
-- Find and replace all matches, plus undo and redo history.
 - Toggle between dark and light editor themes.
 - Recognises HTML, CSS, JavaScript, TypeScript, Python, Java, Kotlin, Rust, Go, C, C++, JSON, SQL, Shell, Ruby, PHP and Swift source extensions.
-- Lightweight syntax highlighting, line numbers and manual contextual completions.
+- Lightweight syntax highlighting, line numbers and context-aware code completions based on the active language, current prefix, nearby code and common member access such as `console.`.
 - A compact, horizontally scrollable bottom navigation keeps Terminal and Settings at the left, followed by Preview, Editor, Files, Tools and Languages.
 - An embedded CPython 3.11 runtime executes Python files locally on supported Android devices, without a compiler server or internet connection.
-- A Language Manager separates local engines, downloadable browser libraries and remote compiler runtimes.
+- The Languages screen explains which runtimes are bundled, which toolchains can be downloaded, which browser libraries install into a project, and which languages need an online compiler.
 - A dedicated Project Terminal screen supports project file commands, bounded HTTPS downloads, local Python execution with an optional stdin field, `pip install` for verified standalone universal pure-Python wheels, and `npm install/list/uninstall` for pinned browser libraries. Python packages are stored in app-private storage; browser packages are stored under the project `vendor/` directory.
 - Suggestions are inserted only when tapped; CodeDev does not silently rewrite source.
 
 ## Running web projects
 
-The web workspace runs HTML, CSS and JavaScript in Android WebView. Local stylesheet and script references are bundled into the preview so an HTML entry file can load the other files in the project. When a CSS or JavaScript file is selected, CodeDev previews it against the project HTML entry when one exists, applying the selected editor contents even if that file is not linked yet. Standalone CSS and JavaScript files still receive a dedicated sample/runtime page. The standalone Preview screen can be refreshed on demand. Project-local images, fonts, JSON and other assets are served from the workspace; console output and runtime errors are displayed in the preview. Lightweight non-AI completion suggestions and editor actions (undo, redo, find/replace and export) are available while editing. Python uses an embedded CPython 3.11 runtime packaged in the APK and can execute locally with stdin and captured output.
+The web workspace runs HTML, CSS and JavaScript in Android WebView. Local stylesheet and script references are bundled into the preview so an HTML entry file can load the other files in the project. When a CSS or JavaScript file is selected, CodeDev previews it against the project HTML entry when one exists, applying the selected editor contents even if that file is not linked yet. Standalone CSS and JavaScript files still receive a dedicated sample/runtime page. The standalone Preview screen can be refreshed on demand. Project-local images, fonts, JSON and other assets are served from the workspace; console output and runtime errors are displayed in the preview. The editor offers context-aware, non-AI completion suggestions while typing; the editor surface stays focused on code, with Preview, Terminal and Settings on their own screens. Python uses an embedded CPython 3.11 runtime packaged in the APK and can execute locally with stdin and captured output.
 
 The preview is an on-device web runtime, not a native compiler. The Code Runner also supports a Piston-compatible compiler server: enter an HTTPS endpoint, load its live runtime list, select a language/version, provide optional stdin, and run the current project. The client sends the active source and other recognised source files in the project to that server only when **Run current project** is tapped, then displays compiler output, runtime output and the exit code. The authorization token is session-only and is not saved by CodeDev.
 
@@ -38,7 +37,7 @@ The native bridge is compiled through CMake and Android NDK using the SDK's Pref
 
 ## Development builds and Early Access
 
-GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.8 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
+GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.9 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
 
 Early Access is experimental. C/C++ compilation and execution are verified in the CI Node/WASI environment, but offline installation, cached-runtime behavior, and actual app execution still need physical Android device testing. C++ exceptions are disabled in this preview. The APK is a debug build, not a production-signed Play Store package. See [Early Access limitations and installation notes](docs/EARLY_ACCESS.md).
 
