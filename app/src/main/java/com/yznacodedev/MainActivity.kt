@@ -946,7 +946,7 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
             title = { Text("Program input", color = foreground) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This Python file uses input(). Enter one response per line, in the same order the program asks for it.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("If your code calls input(), enter one response per line in the order requested. Leave this blank if the program does not need input.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedTextField(
                         value = compilerStdin,
                         onValueChange = { compilerStdin = it },
