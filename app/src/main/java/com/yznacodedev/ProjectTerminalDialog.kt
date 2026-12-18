@@ -42,6 +42,7 @@ fun ProjectTerminalScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
+    var stdin by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("CodeDev Project Terminal\nType help to see available commands.\n") }
     var busy by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -75,6 +76,17 @@ fun ProjectTerminalScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
+                    value = stdin,
+                    onValueChange = { stdin = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 1,
+                    maxLines = 3,
+                    enabled = !busy,
+                    label = { Text("Program input (optional)") },
+                    placeholder = { Text("One input value per line") }
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
                     value = command,
                     onValueChange = { command = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -95,7 +107,7 @@ fun ProjectTerminalScreen(
                         scope.launch {
                             try {
                                 val result = withContext(Dispatchers.IO) {
-                                    ProjectTerminal.execute(context, workspace, entered)
+                                    ProjectTerminal.execute(context, workspace, entered, stdin)
                                 }
                                 output = if (result == "__CODEDEV_CLEAR__") "" else
                                     (output + "\n\$ $entered\n$result\n").takeLast(24_000)
@@ -109,7 +121,7 @@ fun ProjectTerminalScreen(
                 ) { Text(if (busy) "Running…" else "Run command") }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "pip supports verified standalone pure-Python wheels. npm installs the pinned browser libraries. This is a project terminal, not a full Linux shell.",
+                    "Python accepts input through the field above. pip installs supported standalone pure-Python wheels; npm installs pinned browser libraries. This is a project terminal, not a full Linux shell.",
                     color = Color(0xFF888888),
                     fontSize = 10.sp
                 )
