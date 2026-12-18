@@ -238,7 +238,7 @@ object WebPreviewBuilder {
     }
 
     private fun rewriteCssAssetUrls(cssPath: String, source: String): String {
-        val pattern = Regex("""(?i)url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)""")
+        val pattern = Regex("""(?i)url\(\s*(['"]?)([^)'"]+)\1\s*\)""")
         return pattern.replace(source) { match ->
             val reference = match.groupValues[2].trim()
             val resolved = resolveReference(cssPath, reference)
