@@ -184,7 +184,8 @@ private fun CodeDevApp() {
     var extractingArchive by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
     var showCompiler by remember { mutableStateOf(false) }
-    var showTerminal by remember { mutableStateOf(false) }
+    var showPythonInputDialog by remember { mutableStateOf(false) }
+    var pythonInputConfirmed by remember { mutableStateOf(false) }
     var activeDestination by remember { mutableStateOf("Editor") }
     var editorPresenceActive by remember { mutableStateOf(true) }
     var compilerEndpoint by remember { mutableStateOf("") }
@@ -354,7 +355,12 @@ private fun CodeDevApp() {
                 showPreview = true
                 previewRevision++
             }
-            CodeLanguage.PYTHON -> compilerScope.launch {
+            CodeLanguage.PYTHON -> {
+                if (Regex("""\binput\s*\(""").containsMatchIn(code) && !pythonInputConfirmed) {
+                    showPythonInputDialog = true
+                } else {
+                    pythonInputConfirmed = false
+                    compilerScope.launch {
                 runBusy = true
                 runError = ""
                 runOutput = ""
@@ -377,6 +383,8 @@ private fun CodeDevApp() {
                 } finally {
                     runBusy = false
                     showRunOutput = true
+                }
+                    }
                 }
             }
             CodeLanguage.C, CodeLanguage.CPP -> {
@@ -495,6 +503,7 @@ private fun CodeDevApp() {
                                     "Files" -> "Project files"
                                     "Tools" -> "Project tools"
                                     "Languages" -> "Languages & libraries"
+                                    "Terminal" -> "Project terminal"
                                     else -> "Personalize CodeDev"
                                 },
                                 color = subtle, fontSize = 10.sp
@@ -505,6 +514,7 @@ private fun CodeDevApp() {
                             "Tools" -> HeaderAction("Choose ZIP", true) { extractArchive.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
                             "Languages" -> HeaderAction("Run settings") { showCompiler = true }
                             "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") }
+                            "Terminal" -> HeaderAction("Clear status") { status = "Terminal ready" }
                         }
                     }
                 }
@@ -524,7 +534,7 @@ private fun CodeDevApp() {
                         Modifier.fillMaxWidth().background(surface).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf("Editor", "Files", "Tools", "Languages", "Settings").forEach { destination ->
+                        listOf("Terminal", "Settings", "Editor", "Files", "Tools", "Languages").forEach { destination ->
                             val selected = activeDestination == destination
                             Column(
                                 Modifier.weight(1f).background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
@@ -536,7 +546,7 @@ private fun CodeDevApp() {
                                     }.padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(when (destination) { "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; "Languages" -> "λ"; else -> "⚙" },
+                                Text(when (destination) { "Terminal" -> ">_"; "Settings" -> "⚙"; "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; else -> "λ" },
                                     color = if (selected) Accent else subtle, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                                 Text(destination, color = if (selected) Accent else foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -715,6 +725,8 @@ private fun CodeDevApp() {
                         Text(extractStatus, color = if (extractStatus.startsWith("Extraction failed")) Color(0xFFFF8A80) else subtle, fontSize = 12.sp, lineHeight = 18.sp)
                         Text("Safety limits: up to 1,500 entries and 100 MB extracted data. Paths are restricted to the project folder.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
                     }
+                } else if (activeDestination == "Terminal") {
+                    ProjectTerminalScreen(workspace = workspace, onDismiss = { activeDestination = "Editor" })
                 } else if (activeDestination == "Languages") {
                     CodeDevLanguagesScreen(
                         theme = themeChoice,
@@ -775,6 +787,34 @@ private fun CodeDevApp() {
                 }
             }
         }
+        if (showPythonInputDialog) AlertDialog(
+            onDismissRequest = { showPythonInputDialog = false },
+            containerColor = surface,
+            title = { Text("Program input", color = foreground) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This Python file uses input(). Enter one response per line, in the same order the program asks for it.", color = subtle, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedTextField(
+                        value = compilerStdin,
+                        onValueChange = { compilerStdin = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        label = { Text("Input values") },
+                        placeholder = { Text("Example: 19") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pythonInputConfirmed = true
+                    showPythonInputDialog = false
+                    runCurrentFile()
+                }) { Text("Run") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPythonInputDialog = false }) { Text("Cancel") }
+            }
+        )
         if (showRunOutput) AlertDialog(
             onDismissRequest = { showRunOutput = false },
             containerColor = surface,
@@ -950,7 +990,6 @@ private fun CodeDevApp() {
                 }
             }
         }
-        if (showTerminal) ProjectTerminalDialog(workspace = workspace, onDismiss = { showTerminal = false })
         if (showCompiler) androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
