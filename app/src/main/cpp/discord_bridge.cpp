@@ -16,7 +16,7 @@ std::string imageUrl(const std::string& imageKey) {
     if (imageKey.empty()) return {};
     if (imageKey.rfind("https://", 0) == 0) return imageKey;
     if (imageKey.find('/') != std::string::npos || imageKey.find('\\') != std::string::npos) return {};
-    return "https://raw.githubusercontent.com/yzna0907w-cmyk/CodeDev/discord-assets/" + imageKey + ".png";
+    return "https://raw.githubusercontent.com/yzna0907w-cmyk/CodeDev/discord-assets/" + imageKey + ".png?rev=117";
 }
 
 std::string fromJava(JNIEnv* env, jstring value) {
