@@ -1491,6 +1491,7 @@ private fun CodeDevApp() {
                 activeDestination == "Tools" -> "Using project tools"
                 activeDestination == "Languages" -> "Managing languages"
                 activeDestination == "Settings" -> "Customizing workspace"
+                activeDestination == "Terminal" -> "Project terminal"
                 else -> "Code workspace"
             }
             val presenceState = when {
@@ -1504,6 +1505,7 @@ private fun CodeDevApp() {
                 activeDestination == "Languages" && compilerBusy -> "Installing project library"
                 activeDestination == "Languages" -> projectFiles.count { it.startsWith("vendor/") }.toString() + " library files installed"
                 activeDestination == "Settings" -> "Editor preferences"
+                activeDestination == "Terminal" -> "Terminal · project commands"
                 else -> "Ready to build"
             }
             runCatching {
