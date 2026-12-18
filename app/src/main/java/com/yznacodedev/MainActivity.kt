@@ -253,9 +253,6 @@ private fun CodeDevApp() {
         }
     }
     var discordStatus by remember { mutableStateOf("Starting automatic Discord presence…") }
-    var showFindReplace by remember { mutableStateOf(false) }
-    var findText by remember { mutableStateOf("") }
-    var replaceText by remember { mutableStateOf("") }
     var themeChoice by remember { mutableStateOf(preferences.getString("theme_choice", "black") ?: "black") }
     var dark by remember { mutableStateOf(themeChoice != "light") }
     var pureBlack by remember { mutableStateOf(themeChoice == "black") }
@@ -294,8 +291,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
     val profileBitmap = remember(avatarPath) {
         avatarPath.takeIf { it.isNotBlank() }?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
     }
-    var undoHistory by remember(fileName) { mutableStateOf<List<String>>(emptyList()) }
-    var redoHistory by remember(fileName) { mutableStateOf<List<String>>(emptyList()) }
     val code = editor.text
     val editorScroll = rememberScrollState()
 
@@ -308,31 +303,7 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
     }
 
     fun updateEditor(next: androidx.compose.ui.text.input.TextFieldValue) {
-        if (next.text != editor.text) {
-            undoHistory = (undoHistory + editor.text).takeLast(100)
-            redoHistory = emptyList()
-        }
         editor = next
-    }
-
-    fun undo() {
-        if (undoHistory.isNotEmpty()) {
-            val previous = undoHistory.last()
-            redoHistory = redoHistory + editor.text
-            undoHistory = undoHistory.dropLast(1)
-            editor = androidx.compose.ui.text.input.TextFieldValue(previous)
-            status = "Undo"
-        }
-    }
-
-    fun redo() {
-        if (redoHistory.isNotEmpty()) {
-            val next = redoHistory.last()
-            undoHistory = (undoHistory + editor.text).takeLast(100)
-            redoHistory = redoHistory.dropLast(1)
-            editor = androidx.compose.ui.text.input.TextFieldValue(next)
-            status = "Redo"
-        }
     }
 
     LaunchedEffect(fileName, code) {
@@ -608,8 +579,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                                     editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
                                                     fileName = path
                                                     language = CodeLanguage.fromName(path)
-                                                    undoHistory = emptyList()
-                                                    redoHistory = emptyList()
                                                     activeDestination = "Editor"
                                                     markEditorActive()
                                                     status = "Opened $path"
@@ -630,22 +599,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                 )
                             }
                             Column(Modifier.weight(1f).fillMaxHeight()) {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Row(
-                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TextButton(onClick = { undo() }, enabled = undoHistory.isNotEmpty()) { Text("Undo", fontSize = 11.sp) }
-                                        TextButton(onClick = { redo() }, enabled = redoHistory.isNotEmpty()) { Text("Redo", fontSize = 11.sp) }
-                                        TextButton(onClick = { showFindReplace = true }) { Text("Find", fontSize = 11.sp) }
-                                        TextButton(onClick = { saveFile.launch(fileName.substringAfterLast('/')) }) { Text("Export", fontSize = 11.sp) }
-                                        if (language in setOf(CodeLanguage.HTML, CodeLanguage.CSS, CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT)) {
-                                            TextButton(onClick = { activeDestination = "Preview"; showPreview = true; previewRevision++ }) { Text("Preview", fontSize = 11.sp) }
-                                        }
-                                    }
-                                }
                                 if (completionPrefix.isNotEmpty() && suggestions.isNotEmpty()) {
                                     Row(
                                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
@@ -822,8 +775,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                             editor = androidx.compose.ui.text.input.TextFieldValue(workspace.read(path))
                                             fileName = path
                                             language = CodeLanguage.fromName(path)
-                                            undoHistory = emptyList()
-                                            redoHistory = emptyList()
                                             activeDestination = "Editor"
                                             markEditorActive()
                                             status = "Opened $path"
@@ -1025,42 +976,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                 }) { Text("Create") }
             },
             dismissButton = { TextButton(onClick = { showNewFile = false }) { Text("Cancel") } }
-        )
-        if (showFindReplace) AlertDialog(
-            onDismissRequest = { showFindReplace = false },
-            containerColor = surface,
-            title = { Text("Find and replace", color = foreground) },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = findText,
-                        onValueChange = { findText = it },
-                        singleLine = true,
-                        label = { Text("Find") }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = replaceText,
-                        onValueChange = { replaceText = it },
-                        singleLine = true,
-                        label = { Text("Replace with") }
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (findText.isNotEmpty()) {
-                        val count = Regex(Regex.escape(findText)).findAll(code).count()
-                        val updated = code.replace(findText, replaceText)
-                        if (updated != code) {
-                            updateEditor(androidx.compose.ui.text.input.TextFieldValue(updated, TextRange(updated.length)))
-                            status = "Replaced $count occurrence(s)"
-                        } else status = "No matches found"
-                    } else status = "Enter text to find"
-                    showFindReplace = false
-                }) { Text("Replace all") }
-            },
-            dismissButton = { TextButton(onClick = { showFindReplace = false }) { Text("Cancel") } }
         )
         if (showCompiler) androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } },
@@ -1718,5 +1633,22 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
         CodeLanguage.SWIFT -> listOf("func", "let", "var", "class", "struct", "enum", "import", "return", "guard", "async", "await")
         CodeLanguage.TEXT -> listOf("TODO", "NOTE")
     }
-    return candidates.filter { prefix.isEmpty() || it.startsWith(prefix) }.take(8).ifEmpty { candidates.take(6) }
+    val prefixStart = before.length - Regex("[A-Za-z_][A-Za-z0-9_]*$").find(before)?.value.orEmpty().length
+    val preceding = before.substring(0, prefixStart)
+    val contextCandidates = when {
+        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("console.") ->
+            listOf("log", "info", "warn", "error", "debug", "table", "group", "time")
+        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("document.") ->
+            listOf("querySelector", "querySelectorAll", "getElementById", "createElement", "addEventListener", "body", "head", "title")
+        language == CodeLanguage.PYTHON && preceding.trimEnd().endsWith("self.") ->
+            Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(code).map { it.value }.distinct().toList()
+        language == CodeLanguage.CSS && preceding.substringAfterLast('{').contains(':').not() ->
+            listOf("display", "position", "color", "background", "margin", "padding", "width", "height", "font-size", "border", "gap", "align-items")
+        else -> emptyList()
+    }
+    val identifiers = Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(before).map { it.value }.toList().asReversed()
+    val all = (contextCandidates + identifiers + candidates).distinct()
+    return all.filter { prefix.isNotEmpty() && it.startsWith(prefix, ignoreCase = true) }
+        .filterNot { it.equals(prefix, ignoreCase = true) }
+        .take(7)
 }
