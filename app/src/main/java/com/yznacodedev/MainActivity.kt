@@ -259,11 +259,7 @@ private fun CodeDevApp() {
     var pureBlack by remember { mutableStateOf(themeChoice == "black") }
     var accentArgb by remember { mutableIntStateOf(preferences.getInt("accent_color", Color.White.toArgb())) }
     LaunchedEffect(Unit) {
-        if (themeChoice == "midnight") {
-            themeChoice = "black"
-            preferences.edit().putString("theme_choice", "black").apply()
-        }
-        if (accentArgb == 0xFFFF65B7.toInt()) {
+if (accentArgb == 0xFFFF65B7.toInt()) {
             accentArgb = Color.White.toArgb()
             preferences.edit().putInt("accent_color", Color.White.toArgb()).apply()
         }
@@ -626,6 +622,20 @@ private fun CodeDevApp() {
                                 )
                             }
                             Column(Modifier.weight(1f).fillMaxHeight()) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(onClick = { undo() }, enabled = undoHistory.isNotEmpty()) { Text("Undo", fontSize = 11.sp) }
+                                        TextButton(onClick = { redo() }, enabled = redoHistory.isNotEmpty()) { Text("Redo", fontSize = 11.sp) }
+                                        TextButton(onClick = { showFindReplace = true }) { Text("Find", fontSize = 11.sp) }
+                                        TextButton(onClick = { saveFile.launch(fileName) }) { Text("Export", fontSize = 11.sp) }
+                                        TextButton(onClick = { activeDestination = "Preview"; showPreview = true; previewRevision++ }) { Text("Preview", fontSize = 11.sp) }
+                                    }
+                                }
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     Row(
                                         Modifier.weight(1f).fillMaxWidth().padding(start = 7.dp, end = 7.dp, top = 6.dp, bottom = 4.dp)
@@ -1011,7 +1021,7 @@ private fun CodeDevApp() {
                     Spacer(Modifier.height(14.dp))
                     Text("ONLINE COMPILER", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     Text(
-                        "Compile and run using a remote compiler. CodeDev discovers real compiler versions live; only the active file is sent after you tap Run Online.",
+                        "Compile and run using a remote compiler. CodeDev discovers real compiler versions live; project source files are sent only after you tap Run Online.",
                         color = subtle, fontSize = 10.sp, lineHeight = 15.sp
                     )
                     if (wandboxBusy) {
