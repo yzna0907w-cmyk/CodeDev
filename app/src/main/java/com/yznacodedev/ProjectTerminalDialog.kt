@@ -30,14 +30,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProjectTerminalDialog(
+fun ProjectTerminalScreen(
     workspace: WorkspaceStore,
     onDismiss: () -> Unit
 ) {
@@ -48,16 +46,12 @@ fun ProjectTerminalDialog(
     var busy by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
-    Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    Surface(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        color = Color(0xFF080808),
+        shape = RoundedCornerShape(20.dp)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            color = Color(0xFF080808),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("Terminal", color = Color.White, fontSize = 21.sp)
@@ -104,9 +98,9 @@ fun ProjectTerminalDialog(
                                     ProjectTerminal.execute(context, workspace, entered)
                                 }
                                 output = if (result == "__CODEDEV_CLEAR__") "" else
-                                    (output + "\n\\$ $entered\n$result\n").takeLast(24_000)
+                                    (output + "\n\$ $entered\n$result\n").takeLast(24_000)
                             } catch (error: Exception) {
-                                output = (output + "\n\\$ $entered\nError: ${error.message ?: "command failed"}\n").takeLast(24_000)
+                                output = (output + "\n\$ $entered\nError: ${error.message ?: "command failed"}\n").takeLast(24_000)
                             } finally {
                                 busy = false
                             }
@@ -119,7 +113,5 @@ fun ProjectTerminalDialog(
                     color = Color(0xFF888888),
                     fontSize = 10.sp
                 )
-            }
         }
     }
-}
