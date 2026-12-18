@@ -1,6 +1,7 @@
 package com.yznacodedev
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WebPreviewBuilderTest {
@@ -103,5 +104,20 @@ class WebPreviewBuilderTest {
         ))
         assertTrue(html.contains("main { display: grid; }"))
         assertTrue(html.contains("console.log('nested');"))
+    }
+
+    @Test
+    fun previewBasePathUsesHtmlDocumentDirectory() {
+        assertEquals("src/pages/", WebPreviewBuilder.previewBasePath("src/pages/index.html", mapOf(
+            "src/pages/index.html" to "<html></html>",
+            "src/scripts/app.js" to "console.log('x')"
+        )))
+    }
+
+    @Test
+    fun previewBasePathUsesSelectedScriptDirectoryWithoutHtml() {
+        assertEquals("src/scripts/", WebPreviewBuilder.previewBasePath("src/scripts/app.js", mapOf(
+            "src/scripts/app.js" to "console.log('x')"
+        )))
     }
 }
