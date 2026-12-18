@@ -712,7 +712,32 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
                                         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                                             val uri = request?.url ?: return null
-                                            if (uri.host == "codedev.local" || uri.scheme == "data" || uri.scheme == "about") return null
+                                            if (uri.scheme == "data" || uri.scheme == "about") return null
+                                            if (uri.host == "codedev.local") {
+                                                val localPath = Uri.decode(uri.path.orEmpty()).trimStart('/')
+                                                if (localPath.isBlank()) return null
+                                                val bytes = runCatching { workspace.readBytes(localPath) }.getOrNull()
+                                                    ?: return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                                                val mime = when (localPath.substringAfterLast('.', "").lowercase()) {
+                                                    "png" -> "image/png"
+                                                    "jpg", "jpeg" -> "image/jpeg"
+                                                    "webp" -> "image/webp"
+                                                    "gif" -> "image/gif"
+                                                    "svg" -> "image/svg+xml"
+                                                    "ico" -> "image/x-icon"
+                                                    "css" -> "text/css"
+                                                    "js", "mjs" -> "text/javascript"
+                                                    "json", "map" -> "application/json"
+                                                    "woff" -> "font/woff"
+                                                    "woff2" -> "font/woff2"
+                                                    "ttf" -> "font/ttf"
+                                                    "otf" -> "font/otf"
+                                                    "html", "htm" -> "text/html"
+                                                    else -> "application/octet-stream"
+                                                }
+                                                val encoding = if (mime.startsWith("text/") || mime == "application/json" || mime == "image/svg+xml") "UTF-8" else null
+                                                return WebResourceResponse(mime, encoding, ByteArrayInputStream(bytes))
+                                            }
                                             return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                                         }
                                     }
