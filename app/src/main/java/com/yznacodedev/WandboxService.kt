@@ -24,7 +24,7 @@ data class WandboxExecution(
 /**
  * Public Wandbox online compiler adapter.
  *
- * Only the active source file is uploaded, and only after the user taps Run Online.
+ * The active source and recognised project source files are uploaded only after the user taps Run Online.
  * Compiler IDs are always discovered from the live list endpoint rather than guessed.
  */
 object WandboxService {
