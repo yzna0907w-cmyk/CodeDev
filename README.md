@@ -37,7 +37,7 @@ The native bridge is compiled through CMake and Android NDK using the SDK's Pref
 
 ## Development builds and Early Access
 
-GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.1.9 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
+GitHub Actions runs real C/C++ compile-and-execute smoke tests, Android unit tests, Android lint, and a debug APK build. On a successful push to `main`, the workflow publishes the first verified build as the **CodeDev 1.2.0 Early Access** GitHub prerelease and attaches the debug APK. Later pushes do not silently replace that prerelease; a new preview should use a new version/tag.
 
 Early Access is experimental. C/C++ compilation and execution are verified in the CI Node/WASI environment, but offline installation, cached-runtime behavior, and actual app execution still need physical Android device testing. C++ exceptions are disabled in this preview. The APK is a debug build, not a production-signed Play Store package. See [Early Access limitations and installation notes](docs/EARLY_ACCESS.md).
 
