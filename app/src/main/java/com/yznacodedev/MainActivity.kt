@@ -707,7 +707,7 @@ private fun CodeDevApp() {
                     ) {
                         Text("Project tools", color = foreground, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showCompiler = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Code Runner · Python locally / remote compilers", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
-                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { showTerminal = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Project Terminal · files / downloads / Python", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
+                        Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(15.dp)).clickable { activeDestination = "Terminal" }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Text("Project Terminal · files / downloads / Python", color = foreground, modifier = Modifier.weight(1f), fontSize = 12.sp); Text("OPEN →", color = Accent, fontSize = 10.sp) }
                         Text("Unpack a ZIP archive", color = foreground, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("Choose an archive and CodeDev will extract its folders and files directly into your current project.", color = subtle, fontSize = 13.sp, lineHeight = 20.sp)
                         Box(
