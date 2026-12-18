@@ -2,6 +2,17 @@ package com.yznacodedev
 
 /** Builds a self-contained WebView preview from the current project files. */
 object WebPreviewBuilder {
+    fun previewBasePath(selectedPath: String, files: Map<String, String>): String {
+        val selected = normalize(selectedPath)
+        val extension = selected.substringAfterLast('.', "").lowercase()
+        val htmlEntry = if (extension in setOf("html", "htm")) selected else files.keys
+            .filter { it.substringAfterLast('.', "").lowercase() in setOf("html", "htm") }
+            .sortedWith(compareBy<String> { if (it.equals("index.html", true)) 0 else 1 }.thenBy { it })
+            .firstOrNull() ?: selected
+        val directory = htmlEntry.substringBeforeLast('/', "")
+        return if (directory.isBlank()) "" else "$directory/"
+    }
+
     fun buildProjectPreview(selectedPath: String, files: Map<String, String>): String {
         val selected = normalize(selectedPath)
         val extension = selected.substringAfterLast('.', "").lowercase()
