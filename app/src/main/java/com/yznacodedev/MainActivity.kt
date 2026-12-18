@@ -357,7 +357,7 @@ private fun CodeDevApp() {
                 previewRevision++
             }
             CodeLanguage.PYTHON -> {
-                if (Regex("""\binput\s*\(""").containsMatchIn(code) && !pythonInputConfirmed) {
+                if (!pythonInputConfirmed) {
                     showPythonInputDialog = true
                 } else {
                     pythonInputConfirmed = false
