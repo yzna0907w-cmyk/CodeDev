@@ -353,6 +353,7 @@ private fun CodeDevApp() {
         when (language) {
             CodeLanguage.HTML, CodeLanguage.CSS, CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> {
                 showPreview = true
+                activeDestination = "Preview"
                 previewRevision++
             }
             CodeLanguage.PYTHON -> {
@@ -504,6 +505,7 @@ private fun CodeDevApp() {
                                     "Tools" -> "Project tools"
                                     "Languages" -> "Languages & libraries"
                                     "Terminal" -> "Project terminal"
+                                    "Preview" -> "Live project preview"
                                     else -> "Personalize CodeDev"
                                 },
                                 color = subtle, fontSize = 10.sp
@@ -515,40 +517,43 @@ private fun CodeDevApp() {
                             "Languages" -> HeaderAction("Run settings") { showCompiler = true }
                             "Settings" -> HeaderAction("Choose photo") { avatarPicker.launch("image/*") }
                             "Terminal" -> HeaderAction("Clear status") { status = "Terminal ready" }
+                            "Preview" -> HeaderAction("Refresh") { previewRevision++ }
                         }
                     }
                 }
             },
             bottomBar = {
-                if (activeDestination == "Editor") {
-                    Row(
-                        Modifier.fillMaxWidth().background(surface).navigationBarsPadding().height(27.dp).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(5.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
-                        Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 9.sp, maxLines = 1)
-                        Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 9.sp)
+                Column(Modifier.fillMaxWidth().background(surface)) {
+                    if (activeDestination == "Editor") {
+                        Row(
+                            Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(5.dp).background(if (status.contains("failed", true)) Color(0xFFFF7777) else Accent, CircleShape))
+                            Text(status, Modifier.weight(1f).padding(start = 7.dp), color = subtle, fontSize = 9.sp, maxLines = 1)
+                            Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 9.sp)
+                        }
                     }
-                } else {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Row(
-                            Modifier.fillMaxWidth().background(surface).navigationBarsPadding()
-                                .horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                                .navigationBarsPadding().padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            listOf("Terminal", "Settings", "Editor", "Files", "Tools", "Languages").forEach { destination ->
+                            listOf("Terminal", "Settings", "Preview", "Editor", "Files", "Tools", "Languages").forEach { destination ->
                                 val selected = activeDestination == destination
                                 Column(
-                                    Modifier.width(66.dp).background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
+                                    Modifier.width(66.dp).background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(12.dp))
+                                        .border(1.dp, if (selected) Accent.copy(alpha = .45f) else Line, RoundedCornerShape(12.dp))
                                         .clickable {
                                             activeDestination = destination
-                                            showPreview = false
+                                            showPreview = destination == "Preview"
                                             showCompiler = false
                                             if (destination == "Editor") markEditorActive()
-                                        }.padding(vertical = 10.dp),
+                                        }.padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(when (destination) { "Terminal" -> ">_"; "Settings" -> "⚙"; "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; else -> "λ" },
+                                    Text(when (destination) { "Terminal" -> ">_"; "Settings" -> "⚙"; "Preview" -> "◫"; "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; else -> "λ" },
                                         color = if (selected) Accent else subtle, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                                     Text(destination, color = if (selected) Accent else foreground, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
@@ -656,6 +661,64 @@ private fun CodeDevApp() {
                             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).size(48.dp),
                             shape = CircleShape, containerColor = Accent, contentColor = Ink
                         ) { Text(if (runBusy) "…" else "▶", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    }
+                } else if (activeDestination == "Preview") {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Live preview", color = foreground, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("Local project · WebView", color = subtle, fontSize = 10.sp)
+                            }
+                            TextButton(onClick = { previewRevision++ }) { Text("Refresh") }
+                            TextButton(onClick = { activeDestination = "Editor"; showPreview = false; markEditorActive() }) { Text("Editor") }
+                        }
+                        AndroidView(
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                                .background(Color.White, RoundedCornerShape(12.dp))
+                                .border(1.dp, Line, RoundedCornerShape(12.dp)),
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+                                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                                            val uri = request?.url ?: return null
+                                            if (uri.host == "codedev.local" || uri.scheme == "data" || uri.scheme == "about") return null
+                                            return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                                        }
+                                    }
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.javaScriptCanOpenWindowsAutomatically = false
+                                    settings.setSupportMultipleWindows(false)
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    settings.safeBrowsingEnabled = true
+                                    setBackgroundColor(android.graphics.Color.WHITE)
+                                }
+                            },
+                            update = { web ->
+                                val refreshVersion = previewRevision
+                                val project = workspace.readAll().toMutableMap()
+                                project[fileName] = code
+                                val html = WebPreviewBuilder.buildProjectPreview(fileName, project)
+                                web.loadDataWithBaseURL(
+                                    "https://codedev.local/?refresh=$refreshVersion",
+                                    html,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                            }
+                        )
+                        Text(
+                            "Preview stays in its own workspace. Edit your files, then refresh to load the latest saved project.",
+                            Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                            color = subtle, fontSize = 10.sp
+                        )
                     }
                 } else if (activeDestination == "Files") {
                     Column(
@@ -912,87 +975,6 @@ private fun CodeDevApp() {
             },
             dismissButton = { TextButton(onClick = { showFindReplace = false }) { Text("Cancel") } }
         )
-        if (showPreview) androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showPreview = false; activeDestination = "Editor" },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxSize().padding(8.dp),
-                color = surface,
-                shape = RoundedCornerShape(18.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-            ) {
-                Column(Modifier.fillMaxSize().padding(12.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Web Preview", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                when (language) {
-                                    CodeLanguage.CSS -> "Project page · CSS"
-                                    CodeLanguage.JAVASCRIPT -> "Project page · JavaScript"
-                                    CodeLanguage.HTML -> "HTML · CSS · JavaScript"
-                                    else -> "HTML · CSS · JavaScript"
-                                },
-                                color = subtle,
-                                fontSize = 11.sp
-                            )
-                        }
-                        TextButton(onClick = { previewRevision++ }) { Text("Refresh") }
-                        TextButton(onClick = { showPreview = false; activeDestination = "Editor" }) { Text("Close") }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val currentPreviewRevision = previewRevision
-                    AndroidView(
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                            .background(Color.White, RoundedCornerShape(10.dp)),
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
-                                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                                        val uri = request?.url ?: return null
-                                        if (uri.host == "codedev.local" || uri.scheme == "data" || uri.scheme == "about") return null
-                                        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
-                                    }
-                                }
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                settings.javaScriptCanOpenWindowsAutomatically = false
-                                settings.setSupportMultipleWindows(false)
-                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                settings.safeBrowsingEnabled = true
-                                setBackgroundColor(android.graphics.Color.WHITE)
-                            }
-                        },
-                        update = { web ->
-                            // Reading this value makes Refresh rebuild and reload the preview.
-                            val refreshVersion = currentPreviewRevision
-                            val project = workspace.readAll().toMutableMap()
-                            project[fileName] = code
-                            val html = WebPreviewBuilder.buildProjectPreview(fileName, project)
-                            web.loadDataWithBaseURL(
-                                "https://codedev.local/?refresh=$refreshVersion",
-                                html,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
-                        }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "JavaScript console and runtime errors appear inside the preview. Changes are saved to the project automatically.",
-                        color = subtle,
-                        fontSize = 10.sp
-                    )
-                }
-            }
-        }
         if (showCompiler) androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!compilerBusy) { showCompiler = false; activeDestination = "Editor" } },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
