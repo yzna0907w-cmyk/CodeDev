@@ -445,18 +445,6 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
         }
     }
 
-    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
-        if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(code) }
-                ?: error("Could not save this file")
-            fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: fileName
-            language = CodeLanguage.fromName(fileName)
-            workspace.write(fileName, code)
-            if (fileName !in projectFiles) projectFiles.add(fileName)
-            status = "Saved $fileName"
-        }.onFailure { status = "Save failed: ${it.localizedMessage ?: "unknown error"}" }
-    }
-
     val displayFileName = fileName.substringAfterLast('/').substringBeforeLast('.', fileName.substringAfterLast('/'))
     val pageBg = if (dark) Ink else Color(0xFFF4F6F8)
     val surface = if (dark) Panel else Color.White
