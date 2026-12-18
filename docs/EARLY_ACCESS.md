@@ -1,4 +1,4 @@
-# CodeDev 1.1.8 — Early Access
+# CodeDev 1.1.9 — Early Access
 
 **Status: experimental preview. Not a stable release.**
 
@@ -7,7 +7,7 @@ This build is published so testers can evaluate the current Android app and repo
 ## Included and CI-verified
 
 - Android unit tests and Android Lint pass on the tagged source.
-- The refreshed monochrome-and-gold Y7Z launcher icon and 24 transparent 512 × 512 PNG Rich Presence assets are installed from the validated artwork pack.
+- The editor toolbar has been simplified; context-aware non-AI completions use the active language, typed prefix, existing identifiers and common member-access context.
 - React, Next.js and Three.js projects select matching Discord artwork from package.json.
 - The Android debug APK builds successfully in GitHub Actions.
 - The pinned YoWASP Clang WebAssembly package compiles and executes C17 and C++20 smoke programs in the CI test environment.
@@ -21,6 +21,7 @@ This build is published so testers can evaluate the current Android app and repo
 - The WASI runner is sandboxed. It does not provide arbitrary Android filesystem access, process spawning, or network access.
 - Python runs through the embedded CPython runtime; the editor detects `input()` calls and opens a prompt for one or more input lines before execution. The terminal Python command accepts scripts without interactive prompts; use the editor runner when a script needs input. HTML, CSS, and browser JavaScript run in Android WebView.
 - The remote runner forwards stdin to the selected Piston-compatible runtime and displays output with real line breaks and the exit code.
+- The Languages screen now explains how to use bundled runtimes, install the optional C/C++ toolchain, install project browser libraries, and run remote-only languages.
 - React, TypeScript, and Three.js are project-installed web libraries, not separate native compiler toolchains.
 - Rust, C#, Node.js, Go, Java, Kotlin, PHP, Ruby, Swift, Dart, Lua, SQL, and shell require a configured compatible remote compiler endpoint unless a local runtime is explicitly added later. The language list in the editor is not a claim that all these runtimes are installed.
 - Discord Rich Presence uses public HTTPS PNG artwork generated from the repository's SVG assets and published to the `discord-assets` branch. CI publishes and checks the assets; actual image rendering still needs confirmation in the Discord Android client on a physical device.
