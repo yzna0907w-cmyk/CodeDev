@@ -120,4 +120,13 @@ class WebPreviewBuilderTest {
             "src/scripts/app.js" to "console.log('x')"
         )))
     }
+
+    @Test
+    fun bundledCssRebasesLocalImagesRelativeToStylesheet() {
+        val html = WebPreviewBuilder.build("src/pages/index.html", mapOf(
+            "src/pages/index.html" to """<html><head><link rel="stylesheet" href="../styles/site.css"></head><body></body></html>""",
+            "src/styles/site.css" to """body { background-image: url("../images/background.png"); }"""
+        ))
+        assertTrue(html.contains("""url("/src/images/background.png")"""))
+    }
 }
