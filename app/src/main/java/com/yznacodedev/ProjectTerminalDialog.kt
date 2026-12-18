@@ -37,38 +37,42 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ProjectTerminalScreen(
     workspace: WorkspaceStore,
+    theme: String,
+    accent: Int,
+    output: String,
+    onOutputChange: (String) -> Unit,
+    onWorkspaceChanged: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
     var stdin by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf("CodeDev Project Terminal\nType help to see available commands.\n") }
     var busy by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     Surface(
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-        color = Color(0xFF080808),
+        color = if (theme == "light") Color(0xFFF7F8FA) else if (theme == "graphite") Color(0xFF20232B) else Color(0xFF080808),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
-                        Text("Terminal", color = Color.White, fontSize = 21.sp)
-                        Text("PROJECT WORKSPACE · PYTHON + WEB PACKAGES", color = Color(0xFF999999), fontSize = 9.sp)
+                        Text("Terminal", color = if (theme == "light") Color(0xFF17212B) else Color.White, fontSize = 21.sp)
+                        Text("PROJECT WORKSPACE · PYTHON + WEB PACKAGES", color = if (theme == "light") Color(0xFF687887) else Color(0xFF999999), fontSize = 9.sp)
                     }
-                    TextButton(onClick = { if (!busy) onDismiss() }) { Text("Close", color = Color.White) }
+                    TextButton(onClick = { if (!busy) onDismiss() }) { Text("Back", color = if (theme == "light") Color(0xFF17212B) else Color.White) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Column(
                     Modifier.weight(1f).fillMaxWidth()
-                        .background(Color(0xFF111111), RoundedCornerShape(12.dp))
+                        .background(if (theme == "light") Color(0xFFEFF2F5) else if (theme == "graphite") Color(0xFF171A21) else Color(0xFF111111), RoundedCornerShape(12.dp))
                         .padding(12.dp).verticalScroll(scroll)
                 ) {
                     Text(
                         output,
-                        color = Color(0xFFE5E5E5),
+                        color = if (theme == "light") Color(0xFF17212B) else Color(0xFFE5E5E5),
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         fontFamily = FontFamily.Monospace
@@ -99,7 +103,7 @@ fun ProjectTerminalScreen(
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy && command.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(accent), contentColor = if (theme == "light") Color.White else Color.Black),
                     onClick = {
                         val entered = command.trim()
                         command = ""
@@ -109,10 +113,11 @@ fun ProjectTerminalScreen(
                                 val result = withContext(Dispatchers.IO) {
                                     ProjectTerminal.execute(context, workspace, entered, stdin)
                                 }
-                                output = if (result == "__CODEDEV_CLEAR__") "" else
-                                    (output + "\n\$ $entered\n$result\n").takeLast(24_000)
+                                onOutputChange(if (result == "__CODEDEV_CLEAR__") "" else
+                                    (output + "\n\$ $entered\n$result\n").takeLast(24_000))
+                                onWorkspaceChanged()
                             } catch (error: Exception) {
-                                output = (output + "\n\$ $entered\nError: ${error.message ?: "command failed"}\n").takeLast(24_000)
+                                onOutputChange((output + "\n\$ $entered\nError: ${error.message ?: "command failed"}\n").takeLast(24_000))
                             } finally {
                                 busy = false
                             }
