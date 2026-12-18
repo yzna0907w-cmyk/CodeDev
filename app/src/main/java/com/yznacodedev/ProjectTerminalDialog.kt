@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ fun ProjectTerminalScreen(
     var stdin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    LaunchedEffect(output) { scroll.animateScrollTo(scroll.maxValue) }
 
     Surface(
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
