@@ -81,4 +81,27 @@ class WebPreviewBuilderTest {
         assertTrue(!html.contains("var source = " + "\"" + source + "\";"))
     }
 
+
+    @Test
+    fun previewResolvesRootRelativeAndCacheBustedLocalAssets() {
+        val html = WebPreviewBuilder.build("src/index.html", mapOf(
+            "src/index.html" to """<html><head><link rel="stylesheet" href="/assets/site.css?v=3"></head><body><script src="/scripts/app.js?v=9"></script></body></html>""",
+            "assets/site.css" to "body { color: purple; }",
+            "scripts/app.js" to "console.log('loaded once');"
+        ))
+        assertTrue(html.contains("body { color: purple; }"))
+        assertTrue(html.contains("console.log('loaded once');"))
+        assertTrue(!html.contains("src=\"/scripts/app.js?v=9\""))
+    }
+
+    @Test
+    fun previewResolvesNestedRelativeAssetsFromHtmlDirectory() {
+        val html = WebPreviewBuilder.build("src/pages/index.html", mapOf(
+            "src/pages/index.html" to """<html><head><link rel="stylesheet" href="../styles/site.css"></head><body><script src="../scripts/app.js"></script></body></html>""",
+            "src/styles/site.css" to "main { display: grid; }",
+            "src/scripts/app.js" to "console.log('nested');"
+        ))
+        assertTrue(html.contains("main { display: grid; }"))
+        assertTrue(html.contains("console.log('nested');"))
+    }
 }
