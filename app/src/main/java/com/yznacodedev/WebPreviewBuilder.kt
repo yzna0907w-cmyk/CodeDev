@@ -230,8 +230,12 @@ object WebPreviewBuilder {
         if (reference.startsWith("data:", true) || reference.startsWith("http://", true) ||
             reference.startsWith("https://", true) || reference.startsWith("//")
         ) return null
-        val base = entry.substringBeforeLast('/', "")
-        return runCatching { normalize(if (base.isEmpty()) reference else "$base/$reference") }.getOrNull()
+        val cleanReference = reference.substringBefore('#').substringBefore('?')
+        if (cleanReference.isBlank()) return null
+        val relative = cleanReference.removePrefix("/")
+        val base = if (cleanReference.startsWith("/")) "" else entry.substringBeforeLast('/', "")
+        return runCatching { normalize(if (base.isEmpty()) relative else "$base/$relative") }
+            .getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun normalize(path: String): String {
