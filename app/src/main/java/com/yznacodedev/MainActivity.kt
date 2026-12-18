@@ -1599,54 +1599,127 @@ private fun HeaderAction(label: String, primary: Boolean = false, onClick: () ->
 }
 
 private fun completionSuggestions(code: String, cursor: Int, language: CodeLanguage): List<String> {
-    val before = code.substring(0, cursor.coerceIn(0, code.length))
-    val prefix = Regex("[A-Za-z_][A-Za-z0-9_]*$").find(before)?.value.orEmpty()
-    val candidates = when (language) {
-        CodeLanguage.HTML -> listOf("html", "head", "body", "main", "header", "footer", "section", "div", "span", "p", "h1", "h2", "button", "a", "img", "script", "style", "link", "meta", "class", "id", "href", "src", "alt")
-        CodeLanguage.CSS -> listOf("display", "flex", "grid", "color", "background", "padding", "margin", "border", "border-radius", "font-size", "font-family", "width", "height", "gap", "align-items", "justify-content", "position", "hover", "transition", "transform")
-        CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> listOf("const", "let", "function", "return", "console", "document", "querySelector", "addEventListener", "classList", "map", "filter", "async", "await", "interface", "type", "export", "import")
-        CodeLanguage.PYTHON -> listOf("def", "class", "return", "print", "self", "import", "from", "if", "elif", "else", "for", "while", "async", "await", "with", "try", "except")
-        CodeLanguage.JAVA -> listOf("public", "private", "class", "static", "void", "int", "String", "return", "new", "import", "package", "interface", "extends")
-        CodeLanguage.KOTLIN -> listOf("fun", "val", "var", "class", "data", "when", "if", "else", "return", "println", "suspend", "object")
-        CodeLanguage.RUST -> listOf("fn", "let", "mut", "pub", "struct", "impl", "enum", "match", "use", "mod", "self", "println!")
-        CodeLanguage.GO -> listOf("package", "import", "func", "var", "const", "type", "struct", "interface", "return", "go", "defer", "fmt")
-        CodeLanguage.C, CodeLanguage.CPP -> listOf("include", "stdio.h", "iostream", "int", "main", "return", "printf", "cout", "const", "struct", "namespace", "using")
-        CodeLanguage.CSHARP -> listOf("using", "namespace", "public", "private", "class", "static", "void", "string", "int", "return", "async", "await")
-        CodeLanguage.DART -> listOf("import", "class", "void", "final", "const", "var", "late", "return", "async", "await", "Future", "Widget")
+    val safeCursor = cursor.coerceIn(0, code.length)
+    val before = code.substring(0, safeCursor)
+    val token = Regex("[A-Za-z_][A-Za-z0-9_]*$").find(before)?.value.orEmpty()
+    val prefixStart = safeCursor - token.length
+    val context = before.substring(0, prefixStart)
+    val line = context.substringAfterLast('\n')
+
+    // Suppress completion while the cursor is inside a comment or quoted string.
+    fun insideCommentOrString(source: String): Boolean {
+        var quote: Char? = null
+        var escaped = false
+        var lineComment = false
+        var blockComment = false
+        var i = 0
+        while (i < source.length) {
+            val ch = source[i]
+            val nextChar = source.getOrNull(i + 1)
+            if (lineComment) {
+                if (ch == '\n') lineComment = false
+            } else if (blockComment) {
+                if (ch == '*' && nextChar == '/') { blockComment = false; i++ }
+            } else if (quote != null) {
+                if (escaped) escaped = false
+                else if (ch == '\\') escaped = true
+                else if (ch == quote) quote = null
+            } else {
+                when {
+                    ch == '"' || ch == '\'' -> quote = ch
+                    ch == '/' && nextChar == '/' -> { lineComment = true; i++ }
+                    ch == '/' && nextChar == '*' -> { blockComment = true; i++ }
+                    ch == '#' && language in setOf(CodeLanguage.PYTHON, CodeLanguage.SHELL, CodeLanguage.RUBY) -> lineComment = true
+                }
+            }
+            i++
+        }
+        return quote != null || lineComment || blockComment
+    }
+    if (insideCommentOrString(context)) return emptyList()
+
+    val keywords = when (language) {
+        CodeLanguage.HTML -> listOf("html", "head", "body", "main", "header", "footer", "nav", "section", "article", "aside", "div", "span", "p", "h1", "h2", "h3", "button", "a", "img", "form", "input", "label", "textarea", "select", "option", "script", "style", "link", "meta", "table", "ul", "li", "canvas", "video", "audio")
+        CodeLanguage.CSS -> listOf("display", "flex", "grid", "block", "inline", "none", "position", "relative", "absolute", "fixed", "sticky", "color", "background", "background-color", "padding", "margin", "border", "border-radius", "font-size", "font-family", "font-weight", "width", "height", "min-width", "max-width", "gap", "align-items", "justify-content", "place-items", "overflow", "opacity", "transition", "transform", "box-shadow", "z-index", "cursor")
+        CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> listOf("const", "let", "var", "function", "return", "class", "extends", "new", "this", "if", "else", "for", "while", "switch", "case", "break", "continue", "try", "catch", "throw", "async", "await", "Promise", "import", "export", "from", "default", "interface", "type", "enum", "public", "private", "readonly", "typeof", "instanceof", "true", "false", "null", "undefined")
+        CodeLanguage.PYTHON -> listOf("def", "class", "return", "print", "input", "self", "import", "from", "as", "if", "elif", "else", "for", "while", "break", "continue", "async", "await", "with", "try", "except", "finally", "raise", "pass", "lambda", "yield", "True", "False", "None", "and", "or", "not", "in", "is", "range", "len", "enumerate", "zip", "map", "filter", "sorted", "sum", "min", "max", "any", "all", "isinstance", "super")
+        CodeLanguage.JAVA -> listOf("public", "private", "protected", "class", "static", "final", "void", "int", "long", "double", "float", "boolean", "char", "String", "return", "new", "this", "super", "import", "package", "interface", "extends", "implements", "enum", "record", "var", "if", "else", "for", "while", "try", "catch", "throw", "throws", "synchronized")
+        CodeLanguage.KOTLIN -> listOf("fun", "val", "var", "class", "data", "sealed", "when", "if", "else", "return", "println", "suspend", "object", "companion", "interface", "override", "private", "public", "internal", "protected", "package", "import", "is", "in", "as", "null", "true", "false", "try", "catch", "finally", "throw", "listOf", "mutableListOf", "mapOf", "setOf", "arrayOf")
+        CodeLanguage.RUST -> listOf("fn", "let", "mut", "pub", "struct", "impl", "enum", "trait", "match", "use", "mod", "self", "Self", "crate", "super", "where", "move", "async", "await", "loop", "while", "for", "in", "if", "else", "return", "println!", "format!", "vec!", "Some", "None", "Ok", "Err", "Result", "Option", "String", "Vec", "HashMap")
+        CodeLanguage.GO -> listOf("package", "import", "func", "var", "const", "type", "struct", "interface", "return", "go", "defer", "chan", "select", "range", "map", "make", "new", "append", "len", "cap", "nil", "true", "false", "error", "string", "int", "byte", "rune")
+        CodeLanguage.C, CodeLanguage.CPP -> listOf("include", "stdio.h", "stdlib.h", "string.h", "iostream", "vector", "string", "array", "map", "unordered_map", "set", "algorithm", "memory", "utility", "int", "char", "float", "double", "void", "bool", "auto", "const", "constexpr", "main", "return", "printf", "scanf", "cout", "cin", "cerr", "endl", "namespace", "using", "class", "struct", "public", "private", "template", "typename", "nullptr", "true", "false")
+        CodeLanguage.CSHARP -> listOf("using", "namespace", "public", "private", "protected", "internal", "class", "struct", "record", "static", "void", "string", "int", "bool", "var", "return", "new", "async", "await", "Task", "List", "Dictionary", "if", "else", "foreach", "while", "try", "catch", "throw")
+        CodeLanguage.DART -> listOf("import", "export", "class", "extends", "implements", "with", "void", "final", "const", "var", "late", "return", "async", "await", "Future", "Stream", "Widget", "State", "BuildContext", "List", "Map", "Set", "if", "else", "for", "while")
         CodeLanguage.JSON -> listOf("true", "false", "null")
-        CodeLanguage.SQL -> listOf("SELECT", "FROM", "WHERE", "JOIN", "INSERT", "UPDATE", "DELETE", "CREATE", "TABLE", "ORDER BY", "GROUP BY")
-        CodeLanguage.SHELL -> listOf("echo", "if", "then", "else", "fi", "for", "while", "do", "done", "export", "function")
-        CodeLanguage.RUBY -> listOf("def", "class", "module", "end", "puts", "require", "return", "if", "else", "each")
-        CodeLanguage.PHP -> listOf("function", "class", "public", "private", "return", "echo", "foreach", "namespace", "use")
-        CodeLanguage.SWIFT -> listOf("func", "let", "var", "class", "struct", "enum", "import", "return", "guard", "async", "await")
+        CodeLanguage.SQL -> listOf("SELECT", "FROM", "WHERE", "JOIN", "LEFT JOIN", "INNER JOIN", "ON", "AS", "INSERT INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE TABLE", "ALTER TABLE", "DROP TABLE", "ORDER BY", "GROUP BY", "HAVING", "LIMIT", "DISTINCT", "COUNT", "SUM", "AVG", "AND", "OR", "NOT", "NULL")
+        CodeLanguage.SHELL -> listOf("echo", "printf", "if", "then", "elif", "else", "fi", "for", "while", "do", "done", "case", "esac", "export", "local", "readonly", "function", "return", "exit", "cd", "pwd", "ls", "grep", "find", "mkdir", "rm", "cp", "mv")
+        CodeLanguage.RUBY -> listOf("def", "class", "module", "end", "puts", "print", "require", "return", "if", "elsif", "else", "unless", "each", "map", "select", "nil", "true", "false", "self", "attr_reader", "attr_writer", "attr_accessor")
+        CodeLanguage.PHP -> listOf("function", "class", "public", "private", "protected", "static", "return", "echo", "print", "foreach", "namespace", "use", "new", "extends", "implements", "if", "else", "elseif", "try", "catch", "null", "true", "false")
+        CodeLanguage.SWIFT -> listOf("func", "let", "var", "class", "struct", "enum", "protocol", "extension", "import", "return", "guard", "async", "await", "throws", "try", "catch", "self", "Self", "nil", "true", "false", "private", "public", "internal", "override")
         CodeLanguage.TEXT -> listOf("TODO", "NOTE")
     }
-    val prefixStart = before.length - Regex("[A-Za-z_][A-Za-z0-9_]*$").find(before)?.value.orEmpty().length
-    val preceding = before.substring(0, prefixStart)
-    val contextCandidates = when {
-        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("console.") ->
-            listOf("log", "info", "warn", "error", "debug", "table", "group", "time")
-        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("document.") ->
-            listOf("querySelector", "querySelectorAll", "getElementById", "createElement", "addEventListener", "body", "head", "title")
-        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("Math.") ->
-            listOf("abs", "ceil", "floor", "max", "min", "pow", "random", "round", "sqrt", "trunc")
-        language in setOf(CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT) && preceding.trimEnd().endsWith("Array.") ->
-            listOf("from", "isArray", "of")
-        language in setOf(CodeLanguage.C, CodeLanguage.CPP) && preceding.trimEnd().endsWith("std::") ->
-            listOf("cout", "cin", "cerr", "string", "vector", "array", "map", "unordered_map", "sort", "move")
-        language == CodeLanguage.PYTHON && preceding.trimEnd().endsWith("math.") ->
-            listOf("sqrt", "ceil", "floor", "pi", "sin", "cos", "tan", "factorial")
-        language == CodeLanguage.PYTHON && preceding.trimEnd().endsWith("self.") ->
-            Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(code).map { it.value }.distinct().toList()
-        language == CodeLanguage.CSS && preceding.substringAfterLast('{').contains(':').not() ->
-            listOf("display", "position", "color", "background", "margin", "padding", "width", "height", "font-size", "border", "gap", "align-items")
+
+    val members = when (language) {
+        CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> when {
+            Regex("""\bconsole\s*\.\s*$""").containsMatchIn(context) -> listOf("log", "info", "warn", "error", "debug", "table", "assert", "time", "timeEnd", "group", "clear")
+            Regex("""\bdocument\s*\.\s*$""").containsMatchIn(context) -> listOf("querySelector", "querySelectorAll", "getElementById", "getElementsByClassName", "createElement", "createTextNode", "addEventListener", "removeEventListener", "body", "head", "title", "cookie")
+            Regex("""\bwindow\s*\.\s*$""").containsMatchIn(context) -> listOf("document", "location", "history", "localStorage", "sessionStorage", "innerWidth", "innerHeight", "setTimeout", "setInterval", "requestAnimationFrame", "fetch", "alert", "confirm")
+            Regex("""\bMath\s*\.\s*$""").containsMatchIn(context) -> listOf("abs", "ceil", "floor", "max", "min", "pow", "random", "round", "sqrt", "trunc", "PI", "E", "sin", "cos", "tan")
+            Regex("""\bJSON\s*\.\s*$""").containsMatchIn(context) -> listOf("parse", "stringify")
+            Regex("""\bArray\s*\.\s*$""").containsMatchIn(context) -> listOf("from", "isArray", "of")
+            Regex("""\bPromise\s*\.\s*$""").containsMatchIn(context) -> listOf("all", "allSettled", "any", "race", "reject", "resolve")
+            Regex("""\b[A-Za-z_$][\w$]*\s*\.\s*$""").containsMatchIn(context) -> listOf("length", "map", "filter", "find", "findIndex", "forEach", "reduce", "some", "every", "includes", "indexOf", "slice", "splice", "push", "pop", "shift", "unshift", "join", "split", "toString", "toLowerCase", "toUpperCase", "trim", "then", "catch", "finally")
+            else -> emptyList()
+        }
+        CodeLanguage.PYTHON -> when {
+            Regex("""\bmath\s*\.\s*$""").containsMatchIn(context) -> listOf("sqrt", "ceil", "floor", "pi", "e", "sin", "cos", "tan", "factorial", "pow", "log")
+            Regex("""\b(json|os|sys|re|random|datetime)\s*\.\s*$""").containsMatchIn(context) -> listOf("loads", "dumps", "load", "dump", "path", "getcwd", "listdir", "environ", "argv", "exit", "search", "match", "findall", "sub", "randint", "choice", "shuffle", "now", "today", "strftime")
+            Regex("""\b[A-Za-z_]\w*\s*\.\s*$""").containsMatchIn(context) -> listOf("append", "extend", "insert", "remove", "pop", "clear", "copy", "count", "index", "sort", "reverse", "keys", "values", "items", "get", "update", "split", "join", "strip", "replace", "startswith", "endswith", "lower", "upper", "format")
+            else -> emptyList()
+        }
+        CodeLanguage.C, CodeLanguage.CPP -> when {
+            Regex("""\bstd\s*::\s*$""").containsMatchIn(context) -> listOf("cout", "cin", "cerr", "endl", "string", "vector", "array", "map", "unordered_map", "set", "sort", "find", "move", "unique_ptr", "shared_ptr", "optional", "pair")
+            else -> emptyList()
+        }
+        CodeLanguage.CSS -> when {
+            Regex(""":[ \t]*[A-Za-z-]*$""").containsMatchIn(line) -> listOf("auto", "none", "block", "inline", "flex", "grid", "absolute", "relative", "fixed", "center", "start", "end", "solid", "transparent", "inherit", "initial", "unset", "cover", "contain", "pointer", "hidden")
+            Regex("""[.#A-Za-z0-9_-]+\s*\{\s*[A-Za-z-]*$""").containsMatchIn(line) -> keywords
+            else -> emptyList()
+        }
         else -> emptyList()
     }
-    val identifiers = Regex("\\b[A-Za-z_][A-Za-z0-9_]*\\b").findAll(before).map { it.value }.toList().asReversed()
-    val all = (contextCandidates + identifiers + candidates).distinct()
-    if (prefix.isEmpty() && contextCandidates.isEmpty()) return emptyList()
-    val source = if (prefix.isEmpty()) contextCandidates else all
-    return source.filter { prefix.isEmpty() || it.startsWith(prefix, ignoreCase = true) }
-        .filterNot { prefix.isNotEmpty() && it.equals(prefix, ignoreCase = true) }
-        .take(7)
+
+    val html = if (language == CodeLanguage.HTML) when {
+        Regex("""<\s*/?[A-Za-z0-9-]*$""").containsMatchIn(before) -> keywords
+        Regex("""<\s*[A-Za-z][^<>]*\s+[A-Za-z-]*$""").containsMatchIn(before) -> listOf("class", "id", "style", "title", "role", "href", "src", "alt", "type", "name", "value", "placeholder", "disabled", "checked", "required", "aria-label", "data-testid", "target", "rel", "width", "height")
+        else -> emptyList()
+    } else emptyList()
+
+    val declarations = when (language) {
+        CodeLanguage.PYTHON -> Regex("""(?m)^\s*(?:def|class)\s+([A-Za-z_]\w*)|^\s*([A-Za-z_]\w*)\s*=""")
+        CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT -> Regex("""\b(?:const|let|var|function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)|(?:^|[,{\s])([A-Za-z_$][\w$]*)\s*=""")
+        CodeLanguage.RUST -> Regex("""\b(?:fn|let|mut|struct|enum|trait|type|const|static)\s+([A-Za-z_]\w*)""")
+        CodeLanguage.GO -> Regex("""\b(?:func|var|const|type)\s+([A-Za-z_]\w*)""")
+        else -> Regex("""\b(?:class|struct|interface|void|int|String|var|val|fun|func|public|private|static|final)\s+([A-Za-z_]\w*)""")
+    }
+    val localSymbols = declarations.findAll(code).mapNotNull { match ->
+        match.groupValues.drop(1).firstOrNull(String::isNotBlank)
+    }.toList().asReversed()
+    val parameters = Regex("""(?:fun|fn|def|function|func)\s+[A-Za-z_]\w*\s*\(([^)]*)\)""")
+        .findAll(code).flatMap { match ->
+            Regex("""[A-Za-z_]\w*""").findAll(match.groupValues[1]).map { it.value }
+        }.toList()
+
+    val pool = (html + members + localSymbols + parameters + keywords).distinct()
+    if (token.isBlank() && members.isEmpty() && html.isEmpty()) return emptyList()
+    return pool.asSequence()
+        .filter { it.startsWith(token, ignoreCase = true) && !it.equals(token, ignoreCase = true) }
+        .distinct()
+        .sortedWith(
+            compareBy<String> { if (localSymbols.contains(it) || parameters.contains(it)) 0 else if (members.contains(it) || html.contains(it)) 1 else 2 }
+                .thenBy { it.length }
+                .thenBy { it.lowercase() }
+        )
+        .take(9)
+        .toList()
 }
