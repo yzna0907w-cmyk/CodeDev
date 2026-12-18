@@ -530,25 +530,28 @@ private fun CodeDevApp() {
                         Text("Ln ${editor.text.substring(0, editor.selection.start.coerceIn(0, code.length)).count { it.code == 10 } + 1}", color = subtle, fontSize = 9.sp)
                     }
                 } else {
-                    Row(
-                        Modifier.fillMaxWidth().background(surface).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf("Terminal", "Settings", "Editor", "Files", "Tools", "Languages").forEach { destination ->
-                            val selected = activeDestination == destination
-                            Column(
-                                Modifier.weight(1f).background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
-                                    .clickable {
-                                        activeDestination = destination
-                                        showPreview = false
-                                        showCompiler = false
-                                        if (destination == "Editor") markEditorActive()
-                                    }.padding(vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(when (destination) { "Terminal" -> ">_"; "Settings" -> "⚙"; "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; else -> "λ" },
-                                    color = if (selected) Accent else subtle, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                                Text(destination, color = if (selected) Accent else foreground, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            Modifier.fillMaxWidth().background(surface).navigationBarsPadding()
+                                .horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("Terminal", "Settings", "Editor", "Files", "Tools", "Languages").forEach { destination ->
+                                val selected = activeDestination == destination
+                                Column(
+                                    Modifier.width(66.dp).background(if (selected) Accent.copy(alpha = .15f) else Raised, RoundedCornerShape(13.dp))
+                                        .clickable {
+                                            activeDestination = destination
+                                            showPreview = false
+                                            showCompiler = false
+                                            if (destination == "Editor") markEditorActive()
+                                        }.padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(when (destination) { "Terminal" -> ">_"; "Settings" -> "⚙"; "Editor" -> "</>"; "Files" -> "▤"; "Tools" -> "ZIP"; else -> "λ" },
+                                        color = if (selected) Accent else subtle, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                    Text(destination, color = if (selected) Accent else foreground, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                }
                             }
                         }
                     }
