@@ -180,6 +180,7 @@ private fun CodeDevApp() {
     var runError by remember { mutableStateOf("") }
     var runBusy by remember { mutableStateOf(false) }
     var previewRevision by remember { mutableStateOf(0) }
+    var previewHtml by remember { mutableStateOf("") }
     var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
     var extractingArchive by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
@@ -348,6 +349,19 @@ private fun CodeDevApp() {
     }
 
     val suggestions = remember(code, editor.selection, language) { completionSuggestions(code, editor.selection.start, language) }
+
+    LaunchedEffect(activeDestination, fileName, code, previewRevision, projectFiles.size) {
+        if (activeDestination == "Preview") {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val project = workspace.readAll().toMutableMap()
+                    project[fileName] = code
+                    WebPreviewBuilder.buildProjectPreview(fileName, project)
+                }
+            }.onSuccess { previewHtml = it }
+                .onFailure { status = "Preview build failed: ${it.localizedMessage ?: "unknown error"}" }
+        }
+    }
 
     fun runCurrentFile() {
         when (language) {
@@ -701,17 +715,17 @@ private fun CodeDevApp() {
                                 }
                             },
                             update = { web ->
-                                val refreshVersion = previewRevision
-                                val project = workspace.readAll().toMutableMap()
-                                project[fileName] = code
-                                val html = WebPreviewBuilder.buildProjectPreview(fileName, project)
-                                web.loadDataWithBaseURL(
-                                    "https://codedev.local/?refresh=$refreshVersion",
-                                    html,
-                                    "text/html",
-                                    "UTF-8",
-                                    null
-                                )
+                                val html = previewHtml
+                                if (html.isNotBlank() && web.tag != html) {
+                                    web.tag = html
+                                    web.loadDataWithBaseURL(
+                                        "https://codedev.local/?refresh=$previewRevision",
+                                        html,
+                                        "text/html",
+                                        "UTF-8",
+                                        null
+                                    )
+                                }
                             }
                         )
                         Text(
