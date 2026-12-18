@@ -1,4 +1,4 @@
-# CodeDev 1.1.9 — Early Access
+# CodeDev 1.2.0 — Early Access
 
 **Status: experimental preview. Not a stable release.**
 
@@ -7,7 +7,8 @@ This build is published so testers can evaluate the current Android app and repo
 ## Included and CI-verified
 
 - Android unit tests and Android Lint pass on the tagged source.
-- The editor toolbar has been simplified; context-aware non-AI completions use the active language, typed prefix, existing identifiers and common member-access context.
+- The editor toolbar stays focused on code. Context-aware completions now inspect the active language, typed prefix, declared project symbols, function parameters, member access, HTML tag attributes and CSS value contexts; suggestions are suppressed inside comments and strings.
+- The Languages screen has a direct one-tap C/C++ offline Clang installer, with installed state and honest separation between local runtimes, project libraries and online-only compilers.
 - React, Next.js and Three.js projects select matching Discord artwork from package.json.
 - The Android debug APK builds successfully in GitHub Actions.
 - The pinned YoWASP Clang WebAssembly package compiles and executes C17 and C++20 smoke programs in the CI test environment.
