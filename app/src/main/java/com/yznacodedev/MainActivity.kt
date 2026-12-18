@@ -181,6 +181,7 @@ private fun CodeDevApp() {
     var runBusy by remember { mutableStateOf(false) }
     var previewRevision by remember { mutableStateOf(0) }
     var previewHtml by remember { mutableStateOf("") }
+    var terminalOutput by remember { mutableStateOf("CodeDev Project Terminal\nType help to see available commands.\n") }
     var extractStatus by remember { mutableStateOf("Select a ZIP archive to extract its contents into this project.") }
     var extractingArchive by remember { mutableStateOf(false) }
     var showDiscord by remember { mutableStateOf(false) }
@@ -632,8 +633,10 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                                         TextButton(onClick = { undo() }, enabled = undoHistory.isNotEmpty()) { Text("Undo", fontSize = 11.sp) }
                                         TextButton(onClick = { redo() }, enabled = redoHistory.isNotEmpty()) { Text("Redo", fontSize = 11.sp) }
                                         TextButton(onClick = { showFindReplace = true }) { Text("Find", fontSize = 11.sp) }
-                                        TextButton(onClick = { saveFile.launch(fileName) }) { Text("Export", fontSize = 11.sp) }
-                                        TextButton(onClick = { activeDestination = "Preview"; showPreview = true; previewRevision++ }) { Text("Preview", fontSize = 11.sp) }
+                                        TextButton(onClick = { saveFile.launch(fileName.substringAfterLast('/')) }) { Text("Export", fontSize = 11.sp) }
+                                        if (language in setOf(CodeLanguage.HTML, CodeLanguage.CSS, CodeLanguage.JAVASCRIPT, CodeLanguage.TYPESCRIPT)) {
+                                            TextButton(onClick = { activeDestination = "Preview"; showPreview = true; previewRevision++ }) { Text("Preview", fontSize = 11.sp) }
+                                        }
                                     }
                                 }
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -726,8 +729,8 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                             },
                             update = { web ->
                                 val html = previewHtml
-                                if (html.isNotBlank() && web.tag != html) {
-                                    web.tag = html
+                                if (html.isNotBlank() && web.tag != "$previewRevision:${html.hashCode()}") {
+                                    web.tag = "$previewRevision:${html.hashCode()}"
                                     web.loadDataWithBaseURL(
                                         "https://codedev.local/?refresh=$previewRevision",
                                         html,
@@ -816,7 +819,15 @@ if (accentArgb == 0xFFFF65B7.toInt()) {
                         Text("Safety limits: up to 1,500 entries and 100 MB extracted data. Paths are restricted to the project folder.", color = subtle, fontSize = 10.sp, lineHeight = 16.sp)
                     }
                 } else if (activeDestination == "Terminal") {
-                    ProjectTerminalScreen(workspace = workspace, onDismiss = { activeDestination = "Editor" })
+                    ProjectTerminalScreen(
+                        workspace = workspace,
+                        theme = themeChoice,
+                        accent = accentArgb,
+                        output = terminalOutput,
+                        onOutputChange = { terminalOutput = it },
+                        onWorkspaceChanged = { projectFiles.clear(); projectFiles.addAll(workspace.listFiles()) },
+                        onDismiss = { activeDestination = "Editor" }
+                    )
                 } else if (activeDestination == "Languages") {
                     CodeDevLanguagesScreen(
                         theme = themeChoice,
