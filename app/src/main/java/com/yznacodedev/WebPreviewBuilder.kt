@@ -29,7 +29,7 @@ object WebPreviewBuilder {
                     val linked = Regex("""(?is)<link\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>""")
                         .findAll(source).any { resolveReference(htmlEntry, it.groupValues[1]) == selected }
                     if (!linked) html = injectBefore(html, Regex("(?i)</head>"),
-                        "<style>\n" + escapeStyle(files[selected].orEmpty()) + "\n</style>")
+                        "<style>\n" + escapeStyle(rewriteCssAssetUrls(selected, files[selected].orEmpty())) + "\n</style>")
                 }
                 "js", "mjs", "ts", "tsx", "jsx" -> {
                     val linked = Regex("""(?is)<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["'][^>]*>\s*</script>""")
@@ -84,7 +84,7 @@ object WebPreviewBuilder {
             val target = resolveReference(entry, match.groupValues[1])
             val css = target?.let(files::get)
             if (target != null && target.substringAfterLast('.', "").equals("css", true) && css != null)
-                "<style>\n" + escapeStyle(css) + "\n</style>"
+                "<style>\n" + escapeStyle(rewriteCssAssetUrls(target, css)) + "\n</style>"
             else match.value
         }
 
@@ -237,9 +237,18 @@ object WebPreviewBuilder {
         return if (headClose.containsMatchIn(html)) headClose.replaceFirst(html, monitor + "</head>") else monitor + html
     }
 
+    private fun rewriteCssAssetUrls(cssPath: String, source: String): String {
+        val pattern = Regex("""(?i)url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)""")
+        return pattern.replace(source) { match ->
+            val reference = match.groupValues[2].trim()
+            val resolved = resolveReference(cssPath, reference)
+            if (resolved == null) match.value else """url("/$resolved")"""
+        }
+    }
+
     private fun resolveReference(entry: String, reference: String): String? {
         if (reference.startsWith("data:", true) || reference.startsWith("http://", true) ||
-            reference.startsWith("https://", true) || reference.startsWith("//")
+            reference.startsWith("https://", true) || reference.startsWith("blob:", true) || reference.startsWith("//")
         ) return null
         val cleanReference = reference.substringBefore('#').substringBefore('?')
         if (cleanReference.isBlank()) return null
