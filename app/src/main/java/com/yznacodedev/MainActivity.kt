@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class CodeLanguage(val label: String, val extension: String) {
+internal enum class CodeLanguage(val label: String, val extension: String) {
     HTML("HTML", "html"), CSS("CSS", "css"), JAVASCRIPT("JavaScript", "js"),
     TYPESCRIPT("TypeScript", "ts"), PYTHON("Python", "py"), JAVA("Java", "java"),
     KOTLIN("Kotlin", "kt"), RUST("Rust", "rs"), GO("Go", "go"),
@@ -1615,7 +1615,7 @@ private fun HeaderAction(label: String, primary: Boolean = false, onClick: () ->
     Text(label, Modifier.background(bg, RoundedCornerShape(9.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp), color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
 }
 
-private fun completionSuggestions(code: String, cursor: Int, language: CodeLanguage): List<String> {
+internal fun completionSuggestions(code: String, cursor: Int, language: CodeLanguage): List<String> {
     val safeCursor = cursor.coerceIn(0, code.length)
     val before = code.substring(0, safeCursor)
     val token = Regex("[A-Za-z_][A-Za-z0-9_]*$").find(before)?.value.orEmpty()
@@ -1637,16 +1637,19 @@ private fun completionSuggestions(code: String, cursor: Int, language: CodeLangu
                 if (ch == '\n') lineComment = false
             } else if (blockComment) {
                 if (ch == '*' && nextChar == '/') { blockComment = false; i++ }
+                else if (language == CodeLanguage.HTML && ch == '-' && source.startsWith("-->", i)) { blockComment = false; i += 2 }
             } else if (quote != null) {
                 if (escaped) escaped = false
                 else if (ch == '\\') escaped = true
                 else if (ch == quote) quote = null
             } else {
                 when {
-                    ch == '"' || ch == '\'' -> quote = ch
+                    ch == '"' || ch == '\'' || ch.code == 96 -> quote = ch
                     ch == '/' && nextChar == '/' -> { lineComment = true; i++ }
                     ch == '/' && nextChar == '*' -> { blockComment = true; i++ }
                     ch == '#' && language in setOf(CodeLanguage.PYTHON, CodeLanguage.SHELL, CodeLanguage.RUBY) -> lineComment = true
+                    ch == '-' && nextChar == '-' && language == CodeLanguage.SQL -> { lineComment = true; i++ }
+                    ch == '<' && source.startsWith("!--", i + 1) && language == CodeLanguage.HTML -> { blockComment = true; i += 3 }
                 }
             }
             i++
